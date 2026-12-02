@@ -1,0 +1,26 @@
+{
+  "name": "omegareal",
+  "version": "1.0.0",
+  "main": "desktop.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.omegareal.cemetery",
+    "productName": "OmegaReal",
+    "files": [
+      "index.html",
+      "desktop.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "artifactName": "OmegaReal-PC.exe"
+  }
+}
