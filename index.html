@@ -40,7 +40,7 @@ cutSlab(B,0x333e32,0,-.17,0,100,.3,100);cutSlab(B,0x77766b,0,.005,0,4,.03,65);B(
 for(let i=0;i<600;i++){let x=(rand()-.5)*58,z=(rand()-.5)*64;if((Math.abs(x-11)<2.7&&Math.abs(z+25)<2.9)||Math.abs(x)<2.2||Math.abs(z+5)<1.4||(Math.abs(x)<3.8&&z<-19.9&&z>-28.4))continue;B(rand()<.5?0x3e4935:0x48513a,x,.015,z,.4+rand(),.025,.4+rand())}
 // Tombe dettagliate: colori per istanza, una batch per geometria/materiale.
 const stoneColors=[0x838581,0x777b79,0x9a9990,0x646b69];
-const graveBatches=new Map();const solidGraves=[],memorials=[];
+const graveBatches=new Map();const additionalMemorials=[];const solidGraves=[],memorials=[];
 const arch=new T.Shape();arch.moveTo(-.5,0);arch.lineTo(.5,0);arch.lineTo(.5,.72);arch.absarc(0,.72,.5,0,Math.PI,false);arch.lineTo(-.5,0);
 const archGeo=new T.ExtrudeGeometry(arch,{depth:1,bevelEnabled:false,curveSegments:8});archGeo.translate(0,0,-.5);
 const trimGeo=new T.TorusGeometry(.5,.045,4,12,Math.PI);
@@ -102,7 +102,7 @@ for(let side of [-1,1])for(let row=0;row<10;row++)for(let col=0;col<5;col++){
  if(type===0){G(archGeo,c,x,base,zz,.91,h/1.22,.28);G(trimGeo,light,x,base+.72*h/1.22,zz+.16,.83,h/1.22,1);}
  else {GB(c,x,base+h/2,zz,.91,h,.28);GB(light,x,base+h+.04,zz,1.02,.08,.36);if(type===1){GB(c,x,base+h+.3,zz,.18,.6,.22);GB(c,x,base+h+.39,zz,.58,.15,.22);}else{G(cone,c,x,base+h+.18,zz,.53,.28,.23,Math.PI/4);}}
  for(let q of [-1,1]){GB(light,x+q*.39,base+h*.39,zz+.155,.055,h*.65,.055);GB(light,x+q*.39,base+.07,zz+.17,.11,.08,.09)}
- G(plaqueGeo,0xffffff,x,base+h*.25,zz+.193,.64,h*.39,1);if((row+col)%2===0)memorials.push({x,y:base+h*.74,z:zz+.17,i:(row*5+col+(side===1?13:0))%20});
+ G(plaqueGeo,0xffffff,x,base+h*.25,zz+.193,.64,h*.39,1);if((row+col)%2===0)memorials.push({x,y:base+h*.74,z:zz+.17,i:(row*5+col+(side===1?13:0))%20});else additionalMemorials.push({x,y:base+h*.74,z:zz+.17,i:(row*5+col+(side===1?13:0))%20});
  // Croix gravée sur le marbre horizontal.
  GB(light,x,.372,z+.25,.055,.025,.75);GB(light,x,.372,z+.03,.38,.025,.055);
  if(rand()<.48){let vx=x+.43,vz=z+.76;vase(vx,vz,row,col);for(let n=0;n<6;n++){let fx=vx+(rand()-.5)*.12,fz=vz+(rand()-.5)*.12;botanicalFlower(fx,fz,.24+rand()*.15,(n+row+col)%3, n*2.399+row*.7)}}
@@ -127,12 +127,17 @@ function flicker(time){if(time-lastFlicker<45)return;lastFlicker=time;for(let i=
 const vaseMesh=new T.InstancedMesh(vaseGeo,vaseMat,vaseItems.length);vaseItems.forEach(([x,y,z,c],i)=>{o.position.set(x,y,z);o.rotation.set(0,0,0);o.scale.set(1,1,1);o.updateMatrix();vaseMesh.setMatrixAt(i,o.matrix);vaseMesh.setColorAt(i,new T.Color(c))});vaseMesh.instanceMatrix.needsUpdate=true;vaseMesh.instanceColor.needsUpdate=true;vaseMesh.computeBoundingSphere();scene.add(vaseMesh);
 const flowerGeo=new T.BufferGeometry();flowerGeo.setAttribute('position',new T.Float32BufferAttribute(flowerPositions,3));flowerGeo.setAttribute('color',new T.Float32BufferAttribute(flowerColors,3));flowerGeo.computeVertexNormals();flowerGeo.computeBoundingSphere();scene.add(new T.Mesh(flowerGeo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88})));
 const gameplayPortraitIds=Object.freeze({superbia:21,avarizia:22,lussuria:23,ira:24,gola:25,invidia:26,accidia:27});
-const activePortraitIds=[21,22,23,24,25,26,27,...Array.from({length:18},(_,i)=>i+1)];
-if(memorials.length<activePortraitIds.length)throw new Error('Insufficient memorial locations');
-const chosenMemorials=activePortraitIds.map((id,n)=>({...memorials[Math.floor(n*memorials.length/activePortraitIds.length)],i:id-1}));
+const originalPortraitIds=[21,22,23,24,25,26,27,...Array.from({length:18},(_,i)=>i+1)];
+const activePortraitIds=[...originalPortraitIds,...Array.from({length:17},(_,i)=>28+i)];
+if(memorials.length<25)throw new Error('Insufficient original memorial locations');
+const usedMemorials=new Set();
+const chosenMemorials=originalPortraitIds.map((id,n)=>{const slot=memorials[Math.floor(n*memorials.length/25)];usedMemorials.add(slot);return {...slot,i:id-1};});
+const freeMemorials=[...memorials.filter(p=>!usedMemorials.has(p)),...additionalMemorials];
+if(freeMemorials.length<17)throw new Error('Insufficient extra memorial locations');
+for(let n=0;n<17;n++){const slot=freeMemorials[Math.floor(n*freeMemorials.length/17)];chosenMemorials.push({...slot,i:27+n});}
 memorials.splice(0,memorials.length,...chosenMemorials);
 const portraitLoader=new T.TextureLoader(),portraitGeo=new T.PlaneGeometry(.24,.30);
-for(const id of activePortraitIds){const p=memorials.find(v=>v.i===id-1);const t=portraitLoader.load('assets/photos/tombs/portrait-'+id+'.webp?v=42');t.colorSpace=T.SRGBColorSpace;const material=new T.MeshStandardMaterial({map:t,roughness:.85,transparent:true,alphaTest:.5});const mesh=new T.Mesh(portraitGeo,material);mesh.position.set(p.x,p.y,p.z+.022);mesh.userData.portraitId=id;mesh.userData.gameplay=id>=21;scene.add(mesh);}
+for(const p of memorials){const id=p.i+1;const t=portraitLoader.load('assets/photos/tombs/portrait-'+id+'.webp?v=43');t.colorSpace=T.SRGBColorSpace;const material=new T.MeshStandardMaterial({map:t,roughness:.85,transparent:true,alphaTest:.5});const mesh=new T.Mesh(portraitGeo,material);mesh.position.set(p.x,p.y,p.z+.022);mesh.userData.portraitId=id;mesh.userData.gameplay=id>=21&&id<=27;mesh.userData.frameStyle=id>=28&&id%2===0?'baroque':'original';scene.add(mesh);}
 const graveMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.28,map:marble});
 for(const {g,items} of graveBatches.values()){const mesh=new T.InstancedMesh(g,g===plaqueGeo?inscriptionMat:graveMat,items.length);items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);}
 // Alberi irregolari: tronchi rastremati, rami e chiome organiche in batch.
