@@ -16,7 +16,8 @@
     "files": [
       "index.html",
       "desktop.cjs",
-      "package.json"
+      "package.json",
+      "assets/**/*"
     ],
     "win": {
       "target": "portable"

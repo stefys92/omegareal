@@ -5,6 +5,7 @@ on:
     paths:
       - 'android/**'
       - 'index.html'
+      - 'assets/**'
       - 'cel/**'
       - 'vr/**'
       - '*.mp3'
@@ -36,7 +37,8 @@ jobs:
       - name: Bundle mobile game and local assets
         run: |
           mkdir -p android/app/src/main/assets/vendor/three
-          cp index.html *.mp3 android/app/src/main/assets/
+          cp index.html android/app/src/main/assets/
+          cp -r assets android/app/src/main/assets/
           npm install --prefix "$RUNNER_TEMP/omega-deps" --no-audit --no-fund three@0.170.0
           cp -r "$RUNNER_TEMP/omega-deps/node_modules/three/build" "$RUNNER_TEMP/omega-deps/node_modules/three/examples" android/app/src/main/assets/vendor/three/
           sed -i 's|https://cdn.jsdelivr.net/npm/three@0.170.0/|./vendor/three/|g' android/app/src/main/assets/index.html
