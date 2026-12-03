@@ -8,3 +8,8 @@
 #villa-menu .platforms button{min-height:36px;padding:8px 13px;font-size:11px}
 #villa-menu .platforms button.active{background:url('button-frame.svg') center/100% 100% no-repeat;filter:brightness(1.4)}
 @media(max-height:500px){#villa-menu button{min-height:38px;padding:7px 22px}}
+
+/* V39: ornate subtitle crest */
+#villa-menu .ornament{font-size:0;line-height:0;width:min(360px,92%);height:clamp(34px,6vw,65px);margin:-5px auto 10px;background:url('subtitle-ornament.svg') center/contain no-repeat;filter:drop-shadow(0 2px 3px #000) drop-shadow(0 0 5px #b43a23)}
+#villa-menu h2{margin-bottom:5px;text-shadow:0 2px 5px #000,0 0 10px #8f1818}
+@media(max-height:500px){#villa-menu .ornament{height:28px;margin:-4px auto 3px}}
