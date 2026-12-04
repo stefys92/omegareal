@@ -319,14 +319,34 @@ altarWax.instanceMatrix.needsUpdate=true;altarFlames.frustumCulled=altarCores.fr
 const altarLight=new T.PointLight(0xffa553,15,7,2);altarLight.position.set(0,2.1,-26.1);scene.add(altarLight);
 function animateAltar(time){for(let i=0;i<altarCandles.length;i++){const c=altarCandles[i],t=time*.009+i*2.399,k=1+.18*Math.sin(t)+.09*Math.sin(t*2.3);o.position.set(c.x,c.y+c.h+.025,c.z);o.rotation.set(.1*Math.sin(t),0,.12*Math.cos(t*1.3));o.scale.setScalar(firstUnlocked?k:0);o.updateMatrix();altarFlames.setMatrixAt(i,o.matrix);o.scale.multiplyScalar(.55);o.updateMatrix();altarCores.setMatrixAt(i,o.matrix);}altarFlames.instanceMatrix.needsUpdate=altarCores.instanceMatrix.needsUpdate=true;cryptLight.intensity=firstUnlocked?9:0;altarLight.intensity=firstUnlocked?15:0;}
 animateAltar(0);
-// Period lantern post, custom lightweight geometry; separate real light.
+// Victorian cemetery lanterns: shared weathered metal textures and lightweight ornamental geometry.
 const postSites=[],postMetal=0x272d2e,postTrim=0x504b3e;
-const postProfile=lathe([[0,0],[.22,0],[.23,.06],[.16,.11],[.13,.3],[.10,.37],[.075,.44],[.055,.52],[.044,2.12],[.08,2.19],[.11,2.24],[.055,2.31],[0,2.31]],16);
-const lanternRoof=lathe([[0,0],[.23,0],[.23,.035],[.17,.085],[.06,.22],[.025,.28],[0,.32]],4);const postGlass=new T.CylinderGeometry(.19,.13,.43,4,1,true);postGlass.rotateY(Math.PI/4);
-for(let side of [-1,1])for(let z of [21,8,-8,-19]){const x=side*2.4;postSites.push({x,z});add(postProfile,postMetal,x,0,z,1,1,1);add(cyl,postTrim,x,1.02,z,.07,.07,.07);add(cyl,postTrim,x,1.96,z,.075,.09,.075);add(cyl,postMetal,x,2.32,z,.17,.10,.17);add(postGlass,0xbaa575,x,2.57,z,1,1,1);for(let a of [-1,1])for(let b of [-1,1]){B(postMetal,x+a*.105,2.57,z+b*.105,.025,.46,.025);}add(lanternRoof,postMetal,x,2.79,z,1,1,1,Math.PI/4);add(sphere,postTrim,x,3.10,z,.035,.05,.035);glow(x,2.58,z,1.2);}
+function agedLanternMaps(){
+ const n=512, canv=()=>{const c=document.createElement('canvas');c.width=c.height=n;return c;}, color=canv(), height=canv(), rough=canv();
+ const ctx=color.getContext('2d'),hctx=height.getContext('2d'),rctx=rough.getContext('2d'),a=ctx.createImageData(n,n),b=hctx.createImageData(n,n),c=rctx.createImageData(n,n);
+ let seed=8731;const rng=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const grid=Array.from({length:32*32},rng),noise=(x,y)=>{const u=x/n*32,v=y/n*32,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j,k=(X,Y)=>grid[((Y+32)%32)*32+(X+32)%32];return (k(i,j)*(1-f)+k(i+1,j)*f)*(1-g)+(k(i,j+1)*(1-f)+k(i+1,j+1)*f)*g;};
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,q=rng(),v=noise(x,y),w=noise(x*2%n,y*2%n),rust=Math.max(0,Math.min(1,(v*.72+w*.28+q*.10-.59)*6)),grain=(q-.5)*24,base=35+v*22,wet=Math.max(0,(noise(x,y*.35)-.58)*2),moss=Math.max(0,(v-.7)*2)*(y/n);a.data.set([base+rust*96+grain,base+rust*35+grain+moss*22,base+rust*5+grain-wet*12,255],i);const H=128+grain+rust*34+w*24,R=95+rust*120+v*35-wet*42;b.data.set([H,H,H,255],i);c.data.set([R,R,R,255],i);}
+ ctx.putImageData(a,0,0);hctx.putImageData(b,0,0);rctx.putImageData(c,0,0);
+ const tex=(cv,srgb=false)=>{const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;return t;};return {map:tex(color,true),bumpMap:tex(height),roughnessMap:tex(rough)};
+}
+const agedPost=agedLanternMaps();
+for(const color of [postMetal,postTrim]){mats[color]=new T.MeshStandardMaterial({...agedPost,color:color===postTrim?0xd4b89a:0xffffff,roughness:.78,metalness:.63,bumpScale:.012});}
+const lanternGlassCanvas=document.createElement('canvas');lanternGlassCanvas.width=lanternGlassCanvas.height=256;const lg=lanternGlassCanvas.getContext('2d');lg.fillStyle='#b9a17c';lg.fillRect(0,0,256,256);let ls=29;const lr=()=>{ls=(Math.imul(ls,1664525)+1013904223)>>>0;return ls/4294967296;};
+for(let i=0;i<1600;i++){const x=lr()*256,y=lr()*256;lg.fillStyle=lr()<.5?'rgba(61,42,27,.09)':'rgba(242,226,194,.10)';lg.fillRect(x,y,1+lr()*5,2+lr()*13);}
+const lgt=new T.CanvasTexture(lanternGlassCanvas);lgt.colorSpace=T.SRGBColorSpace;
+mats[0xbaa575]=new T.MeshStandardMaterial({map:lgt,color:0xffffff,transparent:true,opacity:.42,depthWrite:false,roughness:.43,metalness:0,emissive:0xd08b39,emissiveIntensity:.3,side:T.DoubleSide});
+const postProfile=lathe([[0,0],[.23,0],[.24,.045],[.24,.08],[.18,.12],[.18,.19],[.145,.23],[.13,.37],[.17,.40],[.17,.44],[.10,.48],[.08,.55],[.055,1.95],[.073,2.01],[.095,2.05],[.095,2.10],[.055,2.15],[.12,2.22],[.17,2.27],[.17,2.31],[0,2.31]],20);
+const lanternRoof=lathe([[0,0],[.30,0],[.30,.025],[.28,.045],[.25,.06],[.20,.12],[.10,.25],[.075,.28],[.075,.31],[.045,.33],[0,.35]],6);
+const lanternFoot=lathe([[0,0],[.045,0],[.065,.03],[.085,.06],[.12,.08],[.16,.11],[.20,.13],[.20,.16],[0,.16]],6);
+const postGlass=new T.CylinderGeometry(.235,.15,.46,6,1,true);const postBand=new T.TorusGeometry(1,.10,5,6);postBand.rotateX(Math.PI/2);
+const postFinial=lathe([[0,0],[.055,0],[.067,.035],[.049,.075],[.028,.105],[.045,.125],[0,.20]],12);
+const postFlameGeo=new T.CylinderGeometry(.022,.042,.105,8);const postFlameMat=new T.MeshBasicMaterial({color:0xffc46a});const postFlamePositions=[];
+for(let side of [-1,1])for(let z of [21,8,-8,-19]){const x=side*2.4;postSites.push({x,z});add(postProfile,postMetal,x,0,z,1,1,1);for(const y of [.48,1.02,1.96,2.13])add(cyl,postTrim,x,y,z,.082,.045,.082);add(lanternFoot,postMetal,x,2.25,z,1,1,1);add(postGlass,0xbaa575,x,2.64,z,1,1,1);for(let j=0;j<6;j++){const a=j*Math.PI/3,dx=Math.sin(a),dz=Math.cos(a);add(box,postMetal,x+dx*.193,2.64,z+dz*.193,.026,.467,.026,a,0);add(sphere,postTrim,x+dx*.235,2.88,z+dz*.235,.022,.028,.022);}add(postBand,postTrim,x,2.415,z,.158,.158,.158);add(postBand,postMetal,x,2.87,z,.245,.245,.245);add(lanternRoof,postMetal,x,2.87,z,1,1,1);add(postFinial,postTrim,x,3.20,z,1,1,1);postFlamePositions.push([x,2.59,z]);glow(x,2.64,z,.85);}
+const postFlames=new T.InstancedMesh(postFlameGeo,postFlameMat,postFlamePositions.length);postFlamePositions.forEach((p,i)=>{o.position.set(...p);o.rotation.set(0,0,0);o.scale.set(1,1,1);o.updateMatrix();postFlames.setMatrixAt(i,o.matrix);});postFlames.instanceMatrix.needsUpdate=true;postFlames.computeBoundingSphere();scene.add(postFlames);
 const postLights=Array.from({length:mode==='pc'?3:2},()=>{const l=new T.PointLight(0xffbb72,0,11,2);scene.add(l);return l;});let lastPostUpdate=-200;function updatePostLights(time){if(time-lastPostUpdate<150)return;lastPostUpdate=time;const rank=postSites.map(p=>({p,d:(p.x-rig.position.x)**2+(p.z-rig.position.z)**2})).sort((a,b)=>a.d-b.d);postLights.forEach((l,i)=>{const a=rank[i];if(!a||a.d>225||rig.position.y<-.3){l.intensity=0;return;}l.position.set(a.p.x,2.55,a.p.z);l.intensity=32+1.4*Math.sin(time*.006+a.p.z);});}
 
-for(const {g,c,a} of batches.values()){const m=mat(c);if(m.map&&!m.emissiveIntensity){m.bumpMap=relief(m.map);m.bumpScale=c===0x333e32?.055:.035;m.roughness=(c===0x77766b||c===0x62645c)?.43:c===0x333e32?.88:.67;}const mesh=new T.InstancedMesh(g,m,a.length);mesh.receiveShadow=mode==='pc';mesh.castShadow=mode==='pc'&&![0x333e32,0x77766b,0x62645c,0x3e4935,0x48513a].includes(c);a.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh)}
+for(const {g,c,a} of batches.values()){const m=mat(c);if(m.map&&!m.emissiveIntensity&&!m.bumpMap){m.bumpMap=relief(m.map);m.bumpScale=c===0x333e32?.055:.035;m.roughness=(c===0x77766b||c===0x62645c)?.43:c===0x333e32?.88:.67;}const mesh=new T.InstancedMesh(g,m,a.length);mesh.receiveShadow=mode==='pc';mesh.castShadow=mode==='pc'&&![0x333e32,0x77766b,0x62645c,0x3e4935,0x48513a].includes(c);a.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh)}
 const glowMat=new T.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});const glowMesh=new T.InstancedMesh(glowGeo,glowMat,glowItems.length*2);glowItems.forEach(([x,y,z,size],i)=>{o.position.set(x,y,z);o.scale.set(size,size,size);for(let j=0;j<2;j++){o.rotation.set(0,j*Math.PI/2,0);o.updateMatrix();glowMesh.setMatrixAt(i*2+j,o.matrix)}});glowMesh.instanceMatrix.needsUpdate=true;glowMesh.computeBoundingSphere();scene.add(glowMesh);
 // Foglie secche a terra: una sola mesh, colori e sagome variabili.
 const leafShape=new T.Shape();leafShape.moveTo(0,-.5);leafShape.quadraticCurveTo(.48,-.17,.25,.19);leafShape.lineTo(0,.5);leafShape.lineTo(-.25,.19);leafShape.quadraticCurveTo(-.48,-.17,0,-.5);
@@ -394,7 +414,7 @@ for(let i=0;i<1;i++){const m=new T.Mesh(mistGeo,mistMaterial);m.rotation.x=-Math
 const flickerColor=new T.Color();
 function animateLanterns(time){
  const t=time*.001;
- mat(0xbaa575).emissiveIntensity=1.35+.24*Math.sin(t*7.1)+.14*Math.sin(t*13.7)+.09*Math.sin(t*21.3);
+ mat(0xbaa575).emissiveIntensity=.30+.09*Math.sin(t*7.1)+.05*Math.sin(t*13.7);
  for(let i=0;i<glowItems.length;i++){
   const phase=i*2.399;
   const pulse=.78+.13*Math.sin(t*7.3+phase)+.065*Math.sin(t*15.1+phase*2)+.025*Math.sin(t*24.7+phase);
