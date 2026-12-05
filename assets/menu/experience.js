@@ -1,4 +1,4 @@
-// V68 — shared menu/loading experience. Gameplay remains in index.html.
+// V69 — shared menu/loading experience. Gameplay remains in index.html.
 export function createBootExperience({T,renderer,mode}){
  const boot=document.getElementById('villa-boot'),bar=document.getElementById('villa-boot-bar'),pct=document.getElementById('villa-boot-pct'),status=document.getElementById('villa-boot-status'),vrButton=document.getElementById('villa-boot-vr'),audioButton=document.getElementById('villa-boot-audio');
  const menuScene=new T.Scene();menuScene.background=new T.Color(0x101823);
@@ -17,7 +17,7 @@ export function createBootExperience({T,renderer,mode}){
  // The exact user-supplied track is stored locally in the repository.
  music.addEventListener('error',()=>{console.warn('Musica del menu non disponibile',music.error);if(audioButton){audioButton.hidden=false;audioButton.textContent='Audio non disponibile';}});
  function fadeTo(target){const id=++fade,from=music.volume,start=performance.now();function step(){if(id!==fade)return;const t=Math.min(1,(performance.now()-start)/700);music.volume=from+(target-from)*t;if(t<1)setTimeout(step,32);else if(target===0)music.pause();}step();}
- function syncAudio(){const target=active&&!settings.musicOff?Math.max(0,Math.min(1,Number(settings.music)||0))*(renderer.xr.isPresenting?.55:.75):0;if(!target){fadeTo(0);return;}if(!unlocked)return;music.play().then(()=>{if(audioButton)audioButton.hidden=true;fadeTo(target);}).catch(()=>{if(audioButton)audioButton.hidden=false;});}
+ function syncAudio(){const target=active&&!settings.musicOff?Math.max(0,Math.min(1,Number(settings.music)||0))*(renderer.xr.isPresenting?.55:.75):0;if(!target){++fade;music.pause();music.volume=0;return;}if(!unlocked)return;music.play().then(()=>{if(!active||settings.musicOff||!Number(settings.music)){music.pause();return;}if(audioButton)audioButton.hidden=true;fadeTo(target);}).catch(()=>{if(audioButton)audioButton.hidden=false;});}
  function unlock(){unlocked=true;syncAudio();}document.addEventListener('pointerdown',unlock,{capture:true});document.addEventListener('keydown',unlock,{capture:true});audioButton?.addEventListener('click',unlock);
  function setMenuAudio(s,on){settings=s||settings;active=on;syncAudio();}
  function place(panel,camera){camera.updateWorldMatrix(true,false);const view=renderer.xr.isPresenting?renderer.xr.getCamera():camera;const p=new T.Vector3(),f=new T.Vector3(),q=new T.Quaternion();view.getWorldPosition(p);view.getWorldDirection(f);view.getWorldQuaternion(q);panel.position.copy(p).addScaledVector(f,2.2);panel.quaternion.copy(q);panel.visible=true;}
