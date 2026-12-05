@@ -1,0 +1,23 @@
+name: Import bride portrait
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-portrait.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p assets/photos
+          curl --fail --location --retry 2 --silent --show-error 'https://v3b.fal.media/files/b/0ab53f25/NwHAho6ffCZV_nYyQl5mL_portrait-sposa.webp' -o assets/photos/portrait-sposa.webp
+          python -c "p='assets/photos/portrait-sposa.webp'; h=open(p,'rb').read(12); assert h[:4]==b'RIFF' and h[8:]==b'WEBP'"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/photos/portrait-sposa.webp
+          git rm .github/workflows/import-portrait.yml
+          git commit -m "Import bride portrait WebP"
+          git push origin HEAD:main
