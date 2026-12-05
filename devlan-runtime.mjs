@@ -1,0 +1,42 @@
+const levels = [1, 0.9, 0.8, 0.7];
+
+export function createFrameBudget(onScale) {
+  let seconds = 0, frames = 0, slow = 0, fast = 0, level = 0;
+  return {
+    update(delta, active) {
+      if (!active) {
+        seconds = frames = slow = fast = 0;
+        return;
+      }
+      if (!Number.isFinite(delta) || delta <= 0) return;
+      seconds += Math.min(delta, 0.25);
+      frames++;
+      if (seconds < 1) return;
+      const average = seconds / frames;
+      seconds = frames = 0;
+      slow = average > 0.019 ? slow + 1 : 0;
+      fast = average < 0.015 ? fast + 1 : 0;
+      const next = slow >= 2 ? Math.min(level + 1, levels.length - 1) :
+        fast >= 5 ? Math.max(level - 1, 0) : level;
+      if (next === level) return;
+      level = next;
+      slow = fast = 0;
+      onScale(levels[level]);
+    },
+  };
+}
+
+export function attachDevLan(renderer, { maxPixelRatio }) {
+  const ceiling = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
+  const applyScale = (scale) => {
+    renderer.setPixelRatio(ceiling * scale);
+    renderer.domElement.dataset.devlanScale = String(scale);
+  };
+  applyScale(1);
+  const budget = createFrameBudget(applyScale);
+  return {
+    update(delta) {
+      budget.update(delta, !document.hidden && !renderer.xr.isPresenting);
+    },
+  };
+}
