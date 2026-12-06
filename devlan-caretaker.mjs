@@ -15,7 +15,12 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  // Metric UVs: preserve texel scale on each face instead of stretching a unit cube.
  const metricCache=new Map(),metricGeometries=new WeakSet();
  const tileSizes=new Map([[mats.wall,1.55],[mats.damp,1.55],[mats.floor,1.65],[mats.wood,.95],[mats.stone,1.25],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.carriage,1.4],[mats.velvet,.85]]);
- function metricBox(w,h,d,tile,x=0,y=0,z=0){const key=[w,h,d,tile,x,y,z].join('/');if(metricCache.has(key))return metricCache.get(key);const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,n=g.attributes.normal;for(let i=0;i<uv.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i));uv.setXY(i,((a>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getX(i)+x))/tile,((b>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getY(i)+y))/tile);}metricCache.set(key,g);metricGeometries.add(g);return g;}
+ function metricBox(w,h,d,tile,x=0,y=0,z=0){const key=[w,h,d,tile,x,y,z].join('/');if(metricCache.has(key))return metricCache.get(key);const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,n=g.attributes.normal;for(let i=0;i<uv.count;i++){const pos=g.attributes.position,px=pos.getX(i)+x,py=pos.getY(i)+y,pz=pos.getZ(i)+z;
+ const nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
+ // Follow the BoxGeometry face axes while keeping neighbouring slabs in phase.
+ const u=nx?-nx*pz:nz?nz*px:px;
+ const v=ny?-ny*pz:py;
+ uv.setXY(i,u/tile,v/tile);}metricCache.set(key,g);metricGeometries.add(g);return g;}
  const anisotropy=Math.min(8,maxAnisotropy);
  function fabric(color,roughness=.95){const m=new T.MeshStandardMaterial({color,roughness});return finish(m,'lino_trama_v8',.85,{bump:.002,relief:false});}
  const curtainMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.98,side:T.DoubleSide});
@@ -50,7 +55,9 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  function wall(parent,x,z,w,d,y=0){local(parent,Math.abs(x)===2.65?mats.damp:mats.wall,x,y+1.5,z,w,3,d,true,y);}
  function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
  // A continuous path around the enclosure and an external woodland floor.
- B(outside,mats.ground,54,-.18,13,8,.32,64);
+ B(outside,mats.ground,54,-.18,0,8,.32,100);
+ projectGroundMaterial(mats.ground,4.2);
+ Object.assign(mats.path,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  const paths=[[19,33,40,2.1],[39,29,2.1,10],[35,24,12,2.2],[40,23,2.1,4]];
  const bounds=paths.map(([x,z,w,d])=>[x-w/2,x+w/2,z-d/2,z+d/2]);
  const cuts=(axis)=>[...new Set(bounds.flatMap(rect=>rect.slice(axis,axis+2)))].sort((a,b)=>a-b);
@@ -81,7 +88,7 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  const twigMat=staticBark.clone();twigMat.onBeforeCompile=shader=>{shader.uniforms.treeClock=treeClock;shader.vertexShader="uniform float treeClock;\n"+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n transformed.x += .09 * pow(position.y+.5,2.0)*sin(treeClock*1.5+instanceMatrix[3].x); ");};twigMat.customProgramCacheKey=()=>"devlan-twig-v6";
  const distant=new T.ConeGeometry(1,1,7),trunk=new T.CylinderGeometry(.65,1,1,7);
  const count=mode==='pc'?95:58;
- for(let i=0;i<count;i++){const x=31+rand()*23,z=-20+rand()*61;if(Math.hypot(x-40,z-9)<3||Math.abs(x-34)<3.6&&Math.abs(z-25.7)<3.2||Math.abs(x-hx)<8&&Math.abs(z-hz)<6||Math.abs(z-24)<2.1&&x<43||Math.abs(x-40)<2&&z>21||Math.abs(z-33)<2)continue;const k=.75+rand()*.65,green=i%3!==0;trees.push({x,z,r:.45*k});const close=z>5&&z<32&&x<49;part(outside,close?treeGeos[i%treeGeos.length]:trunk,staticBark,x,close?0:3*k,z,close?k:.28*k,close?k:6*k,close?k:.28*k,0,rand()*6.28);
+ for(let i=0;i<count;i++){const x=31+rand()*23,z=-20+rand()*61;if(Math.hypot(x-40,z-9)<3||Math.abs(x-34)<3.6&&Math.abs(z-25.7)<3.2||Math.abs(x-hx)<8&&Math.abs(z-hz)<6||Math.abs(z-24)<2.1&&x<43||Math.abs(x-40)<2&&z>21||Math.abs(z-33)<2)continue;const k=.75+rand()*.65,green=i%3!==0;trees.push({x,z,r:.45*k});const close=z>5&&z<32&&x<49;part(outside,close?treeGeos[i%treeGeos.length]:trunk,staticBark,x,(close?0:3*k)-.06,z,close?k:.28*k,close?k:6*k,close?k:.28*k,0,rand()*6.28);
  if(green){if(close){for(let j=0;j<12;j++){const a=j*2.399;part(outside,trunk,twigMat,x+Math.cos(a)*.65*k,(4.1+j*.16)*k,z+Math.sin(a)*.65*k,.025*k,1.4*k,.025*k,Math.sin(a)*.9,0,Math.cos(a)*.9);}}if(!close){part(outside,distant,foliage,x,5*k,z,1.9*k,4*k,1.9*k);continue;}for(let j=0;j<(mode==='pc'?420:220);j++){const a=j*2.399,r=(.5+rand()*1.8)*k;part(outside,leafGeo,foliage,x+Math.cos(a)*r,(4.1+rand()*2.9)*k,z+Math.sin(a)*r,.16*k,.21*k,.16*k,rand()*3,rand()*6.28,rand()*3);}}}
  // Ground and first floor: door openings, hall, kitchen and bathroom.
  const entranceHeight=2.24,entranceWidth=1.94;
@@ -298,8 +305,11 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
    // Bring the stone a little into the opening so it covers the terrain cut.
    const linerInset=.015;
    for(const x of [a-.09+linerInset,b+.09-linerInset])B(cellar,cellarWall,x,-1.85,(c+d)/2,.18,3.9,d-c);
-   for(const z of [c-.09+linerInset,d+.09-linerInset]){
-    B(cellar,cellarWall,(a+b)/2,-.12,z,b-a,.44,.18);
+   // Close the shaft down to the tunnel ceiling at the foot and down to
+   // the foundation at the lip. The passage underneath the lintel stays open.
+   const wallTop=.09, tunnelCeiling=fy+2.85-.09;
+   for(const [z,bottom] of [[c-.09+linerInset,tunnelCeiling],[d+.09-linerInset,fy-.24]]){
+    B(cellar,cellarWall,(a+b)/2,(wallTop+bottom)/2,z,b-a,wallTop-bottom,.18);
    }
    return;
   }
@@ -320,7 +330,8 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  const cellarStepRise=3.70/16,cellarStepDepth=(ramp.lip-ramp.foot)/16;
  for(let i=0;i<16;i++){
   const y=.10-(i+1)*cellarStepRise;
-  B(cellar,cellarFloor,39.8,y-cellarStepRise/2,ramp.lip-(i+.5)*cellarStepDepth,2,cellarStepRise,cellarStepDepth);
+  const base=fy-.24;
+  B(cellar,cellarFloor,(ramp.left+ramp.right)/2,(y+base)/2,ramp.lip-(i+.5)*cellarStepDepth,ramp.right-ramp.left,y-base,cellarStepDepth);
  }
  // Grates span the cell frontage, with a hinged 1.25 m opening and masonry jambs.
  function cellGate(x,z){const width=5,opening=1.25,half=opening/2,bar=.045;
