@@ -3,9 +3,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {projectGroundMaterial} from './devlan-cemetery.mjs';
 import {makeFlameMaterial} from './devlan-flame.mjs';
 import {applyMaterialRelief} from './devlan-relief.mjs';
-import {loadCaretakerTexture,applyCaretakerSurface} from './devlan-caretaker-quality.mjs';
+import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=11';
 // DevLAN: external woodland and two-storey caretaker house.
-export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
+export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
  const root=new T.Group(),outside=new T.Group(),house=new T.Group(),upper=new T.Group();scene.add(root);root.add(outside,house,upper);
  const state={lanterna:false,fiammiferi:false,tenaglie:false,straccio:false,innaffiatoio:false,lit:false,water:false,gate:false,drawer:false,coachOpen:false};
  const hx=40,hz=17,level=3.0, stairX=1.48;let seed=8871;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -14,22 +14,22 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  const mats=materials, colliders=[],trees=[],batches=new Map(),items={}, cellarSolids=[]; const playerRadius=.22;
  // Metric UVs: preserve texel scale on each face instead of stretching a unit cube.
  const metricCache=new Map(),metricGeometries=new WeakSet();
- const tileSizes=new Map([[mats.wall,3.5],[mats.damp,3.5],[mats.floor,3.0],[mats.wood,1.15],[mats.stone,1.6],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.path,2.4],[mats.carriage,1.4],[mats.velvet,.85]]);
+ const tileSizes=new Map([[mats.wall,1.55],[mats.damp,1.55],[mats.floor,1.65],[mats.wood,.95],[mats.stone,1.25],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.path,2.4],[mats.carriage,1.4],[mats.velvet,.85]]);
  function metricBox(w,h,d,tile,x=0,y=0,z=0){const key=[w,h,d,tile,x,y,z].join('/');if(metricCache.has(key))return metricCache.get(key);const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,n=g.attributes.normal;for(let i=0;i<uv.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i));uv.setXY(i,((a>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getX(i)+x))/tile,((b>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getY(i)+y))/tile);}metricCache.set(key,g);metricGeometries.add(g);return g;}
- const anisotropy=mode==='pc'?8:4;
+ const anisotropy=Math.min(8,maxAnisotropy);
  function fabric(color,roughness=.95){const m=new T.MeshStandardMaterial({color,roughness});return finish(m,'lino_trama_v8',.85,{bump:.002,relief:false});}
  const curtainMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.98,side:T.DoubleSide});
  const seatMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.72});
  const rugMat=new T.MeshStandardMaterial({color:0xffffff,roughness:1});
  const entranceMat=new T.MeshStandardMaterial({color:0xc2ad93,roughness:.84});
- finish(curtainMat,'velluto_damasco_v9',1.0,{bump:.0015,relief:false});finish(seatMat,'sedile_pelle',.60,{bump:.002,relief:false});finish(rugMat,'tappeto_damasco_v10',2.02,{bump:.0015,relief:false});finish(entranceMat,'legno_porta_verticale',1.25,{bump:.009,strength:.014});finish(mats.roof,'tegole_v8',2.1,{bump:.018,strength:.022,variation:.12});
+ finish(curtainMat,'velluto_damasco_v9',1.0,{bump:.0015,relief:false});finish(seatMat,'sedile_pelle',.60,{bump:.002,relief:false});finish(rugMat,'tappeto_damasco_v10',2.02,{bump:.0015,relief:false});finish(entranceMat,'legno_porta_verticale',1.0,{bump:.006,strength:.009});finish(mats.roof,'tegole_v8',2.1,{bump:.018,strength:.022,variation:.12});
  const linen=fabric(0xc9c0aa),pillow=fabric(0xe0d6bf),blankets=[fabric(0x68776c),fabric(0x79504b)];
  const bedIron=new T.MeshStandardMaterial({color:0x302d29,metalness:.65,roughness:.65});
  const ceramic=new T.MeshStandardMaterial({color:0xc2bdb0,roughness:.42});
  const cabinetPaint=new T.MeshStandardMaterial({color:0x626e61,roughness:.87});
  const wornTrim=new T.MeshStandardMaterial({color:0x473326,roughness:.92});
 
- function finish(m,file,tile,profile={}){tileSizes.set(m,tile);loadCaretakerTexture(T,'textures/casa_custode/'+file+'.webp',t=>{m.map=t;m.normalMap=null;m.roughnessMap=null;m.aoMap=null;applyCaretakerSurface(T,m,profile);},anisotropy);return m;}
+ function finish(m,file,tile,profile={}){tileSizes.set(m,tile);return configureCaretakerMaterial(T,m,'textures/casa_custode/'+file+'.webp',anisotropy,profile);}
  finish(cabinetPaint,'legno_vecchio',1.2);finish(wornTrim,'legno_vecchio',1.2);finish(bedIron,'metallo_arrugginito',.8);
  const waterMat=new T.MeshStandardMaterial({color:0x526d69,roughness:.22,metalness:.05,transparent:true,opacity:.83,depthWrite:false});
  const moving=[],movingTargets=[]; const ray=new T.Raycaster(),aimCenter=new T.Vector2();
@@ -207,7 +207,7 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  for(const d of [-1,1]){L(house,box,mats.roof,d*.89,2.94,4.75,1.94,.13,1.9,0,0,-d*.20);local(house,mats.wood,d*1.52,2.65,4.8,.14,.18,1.5);}
  const rug=mesh(house,new T.BoxGeometry(2.06,.035,3.54),rugMat,hx-.2,.19,hz-1.25);
  const hatchWood=finish(new T.MeshStandardMaterial({color:0xbba790,roughness:.88}),'legno_porta_verticale',1.45,{bump:.007,strength:.012,variation:.08});
- const cellarWall=finish(new T.MeshStandardMaterial({color:0xb8b4a8,roughness:.96}),'pietra_muschio',1.45,{bump:.018,strength:.025,variation:.12});
+ const cellarWall=finish(new T.MeshStandardMaterial({color:0xb8b4a8,roughness:.96}),'pietra_muschio',1.15,{bump:.012,strength:.017,variation:.10});
  const cellarFloor=mats.cellarPaving||finish(new T.MeshStandardMaterial({color:0xb0a99a,roughness:.96}),'pietra_muschio',1.8,{bump:.012,strength:.019,variation:.10});tileSizes.set(cellarFloor,1.5);
  const barrelWood=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.93}),'legno_porta_verticale',.85,{bump:.006,strength:.011,variation:.08});
  const grateMat=mats.gateIron||mats.iron;tileSizes.set(grateMat,.70);

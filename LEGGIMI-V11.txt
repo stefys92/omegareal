@@ -1,0 +1,12 @@
+OmegaReal V11 - DevLAN close-up VR
+Avvia con Avvia-OmegaReal.bat dopo aver fermato il server precedente.
+V10 originale preservata. Nessuna modifica a gameplay, collisioni o struttura.
+Materiali: 13 set colore + normal + roughness; le nuove mappe sono derivate dal colore, non scansioni PBR originali. Il pavimento in pietra usa il set PBR gia presente. Micro-normal condivisa, con fade da 0.7 a 2.4 m e in funzione del footprint. UV pareti 1.55 m anziche 3.5 m, pavimento 1.65 anziche 3 m. Anisotropia fino a 8x secondo hardware. Rilievo DevLAN conservato con intensita calibrate.
+VR (aprire la pagina radice, prima di entrare in XR):
+?mode=vr : bilanciato (foveation 0.65)
+?mode=vr&vrQuality=detail : massima risoluzione periferica (foveation 0)
+?mode=vr&vrQuality=performance : foveation 1, come V10
+Il renderer rimane Three.js WebGL. Nessuna nuova implementazione Nanite/WebGPU.
+Test: sintassi Node, caricamento simulato e controllo file, cache, color space, inserimento shader con Three 0.187. Il browser locale non offre WebGL2; compilazione shader reale, resa e FPS Quest non verificati. Il gioco usa Three 0.170.
+Workflow Android: inclusi i moduli devlan e le texture nella copia degli asset e nei trigger. Build APK non eseguita.
+Per GitHub: aggiornare i file nella radice e mantenere la struttura textures/casa_custode/pbr-v11. Usare un branch e controllare il diff; non sovrascrivere modifiche successive alla V10. I sorgenti caricati su repository pubblico sono pubblici.
