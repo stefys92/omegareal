@@ -1,3 +1,4 @@
+import {boltCutters,matchbox} from './devlan-pickups.mjs?v=102';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {projectGroundMaterial} from './devlan-cemetery.mjs';
@@ -197,7 +198,7 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  const flame=p(g,new T.SphereGeometry(1,12,10).scale(.022,.059,.022).translate(0,.059,0),flameMat,0,.041,0,1,1,1);const core=p(g,new T.SphereGeometry(1,10,8).scale(.010,.030,.010).translate(0,.030,0),flameCore,0,.054,0,1,1,1);flame.visible=core.visible=false;flames.push({g,flame,core});}
  item('lanterna',cx,1.29,cz+.05,buildLantern);
  const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.position.set(.42,1.18,-.70);carriedLantern.visible=false;
- item('tenaglie',hx-5.25,level+1.27,hz+1.8,g=>{for(const d of [-1,1]){p(g,box,mats.iron,d*.055,0,0,.055,.35,.045,0,d*.27);p(g,box,mats.wood,d*.11,-.16,0,.07,.22,.07,0,d*.27);}p(g,cyl,mats.iron,0,.12,0,.06,.045,.06,Math.PI/2);});
+ item('tenaglie',hx-5.25,level+1.175,hz-3.46,g=>{const fallback=new T.Group();g.add(fallback);for(const d of [-1,1]){p(fallback,box,mats.iron,0,.03,d*.055,.35,.035,.045,0,0);}boltCutters(T).then(model=>{model.scale.multiplyScalar(.48);model.updateMatrixWorld(true);const b=new T.Box3().setFromObject(model);model.position.y-=b.min.y;g.add(model);fallback.visible=false;}).catch(console.warn);});
  item('straccio',hx+5.25,level+1.27,hz+1.8,g=>{p(g,box,mats.rag,0,0,0,.37,.09,.28,0,.13);});
  item('innaffiatoio',hx+4.5,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});
  // V5: independent entrance, rug and trapdoor.
@@ -295,7 +296,7 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  const matchTop=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.91}),'fiammiferi_etichetta',1,{bump:0,relief:false});
  const matchStrike=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.96}),'fiammiferi_zigrino',1,{bump:.001,relief:false});
  const matchPaper=new T.MeshStandardMaterial({color:0x9b7750,roughness:1});
- item('fiammiferi',hx-5.45,.75,hz-2.77,g=>p(g,box,[matchPaper,matchPaper,matchTop,matchPaper,matchStrike,matchStrike],0,0,0,.17,.045,.105));
+ item('fiammiferi',hx-5.45,.75,hz-2.77,g=>g.add(matchbox(T)));
  drawer.add(items.fiammiferi.g);items.fiammiferi.g.position.set(0,.052,.045);
  function sign(label,x,y,z,ry=0){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const ctx=cv.getContext('2d');ctx.fillStyle='#392b20';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#ac9469';ctx.lineWidth=7;ctx.strokeRect(7,7,498,114);ctx.fillStyle='#f0dfb6';ctx.font='bold 54px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,64);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const p=mesh(house,new T.PlaneGeometry(1.05,.26),new T.MeshBasicMaterial({map:tex}),x,y,z);p.rotation.y=ry;}
  // No directional signs in the residential interior.
@@ -322,9 +323,10 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  if(!below&&wellBucket&&wellModel&&wellModel.visible&&Math.hypot(x-wellPos.x,z-wellPos.z)<4){const hit=aimed([wellModel],4);if(hit&&(()=>{for(let o=hit.object;o;o=o.parent)if(o===wellBucket)return true;return false;})())return {label:"Clicca sul secchio",action:playWell,clickOnly:true};}
  
  if(near(hx-5.45,drawer.position.z,0,2.0)&&aimed([drawer],2.7))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / clic',action:()=>{state.drawer=!state.drawer;dirty();}};
+ if(!below&&!state.tenaglie&&state.lit&&y>2.6&&near(hx-5.25,hz-3.46,level,1.9)&&moving.some(a=>a.label==='armadio'&&a.x<hx&&a.open&&Math.abs(a.g.rotation.y)>.7)){return {label:'Raccogli le tenaglie — E / grilletto VR / tocca',action:()=>{state.tenaglie=true;items.tenaglie.g.visible=false;dirty();}};}
  if(!below){const hit=aimed(movingTargets,2.6);const a=hit&&moving.find(a=>{let o=hit.object;while(o){if(o===a.g)return true;o=o.parent;}return false;});if(a&&!a.cellar)return {label:(a.open?"Chiudi ":"Apri ")+a.label+" — E",action:()=>{a.open=!a.open;}};}
  if(near(cx,cz+1.4,0,1.6)&&!state.coachOpen)return {label:'Apri lo sportello della carrozza — E',action:()=>{state.coachOpen=true;dirty();}};
- for(const [id,it] of Object.entries(items))if(id!=='fiammiferi'&&!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
+ for(const [id,it] of Object.entries(items))if(id!=='fiammiferi'&&id!=='tenaglie'&&!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
  if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
  if((stair(x,z)||Math.abs(x-hx-stairX)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?'È troppo buio. Accendi la lanterna.':'È troppo buio. Trova la lanterna.'};
  if(near(hx-5.45,hz-2.77,0,1.35))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
