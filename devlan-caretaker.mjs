@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {projectGroundMaterial} from './devlan-cemetery.mjs';
 import {makeFlameMaterial} from './devlan-flame.mjs';
 import {applyMaterialRelief} from './devlan-relief.mjs';
-import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=107';
+import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=108';
 // DevLAN: external woodland and two-storey caretaker house.
 export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
  const root=new T.Group(),outside=new T.Group(),house=new T.Group(),upper=new T.Group();scene.add(root);root.add(outside,house,upper);
@@ -197,7 +197,7 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  p(g,cyl,candleWax,0,-.045,0,.044,.18,.044);p(g,cyl,mats.iron,0,.052,0,.005,.024,.005);
  const flame=p(g,new T.SphereGeometry(1,12,10).scale(.022,.059,.022).translate(0,.059,0),flameMat,0,.041,0,1,1,1);const core=p(g,new T.SphereGeometry(1,10,8).scale(.010,.030,.010).translate(0,.030,0),flameCore,0,.054,0,1,1,1);flame.visible=core.visible=false;flames.push({g,flame,core});}
  item('lanterna',cx,1.29,cz+.05,buildLantern);
- const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.scale.setScalar(.48);carriedLantern.position.set(.37,1.08,-.78);carriedLantern.visible=false;
+ const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.scale.setScalar(.68);carriedLantern.position.set(.37,1.08,-.78);carriedLantern.visible=false;
  item('tenaglie',hx-5.25,level+1.175,hz-3.46,g=>{const fallback=new T.Group();g.add(fallback);for(const d of [-1,1]){p(fallback,box,mats.iron,0,.03,d*.055,.35,.035,.045,0,0);}boltCutters(T).then(model=>{model.scale.multiplyScalar(.48);model.updateMatrixWorld(true);const b=new T.Box3().setFromObject(model);model.position.y-=b.min.y;g.add(model);fallback.visible=false;}).catch(console.warn);});
  item('straccio',hx+5.80,level+1.27,hz+1.8,g=>{p(g,box,mats.rag,0,0,0,.37,.09,.28,0,.13);});
  item('innaffiatoio',hx+4.5,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});

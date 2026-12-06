@@ -1,3 +1,4 @@
+import {loadCemeteryMaterial} from '../../devlan-cemetery.mjs?v=108';
 // V70 — shared menu/loading experience. Gameplay remains in index.html.
 export function createBootExperience({T,renderer,mode}){
  const boot=document.getElementById('villa-boot'),bar=document.getElementById('villa-boot-bar'),pct=document.getElementById('villa-boot-pct'),status=document.getElementById('villa-boot-status'),vrButton=document.getElementById('villa-boot-vr'),audioButton=document.getElementById('villa-boot-audio');
@@ -8,6 +9,22 @@ export function createBootExperience({T,renderer,mode}){
  panoramaLoader.load('./sfondi/cimitero_perduto_360.svg?v=70',setPanorama,undefined,()=>{});
  const landscape=new T.Group();menuScene.add(landscape);let seed=412;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
  const stone=new T.MeshStandardMaterial({color:0x62656a,roughness:.93}),darkStone=new T.MeshStandardMaterial({color:0x393e45,roughness:.85}),earth=new T.MeshStandardMaterial({color:0x282e33,roughness:.76}),iron=new T.MeshStandardMaterial({color:0x23252b,roughness:.75}),wood=new T.MeshStandardMaterial({color:0x242126,roughness:1}),warm=new T.MeshBasicMaterial({color:0xffbb62});
+ // Match the gameplay PBR materials during the initial immersive loading scene.
+ const bootPbr=[ [stone,'stone',1.45],[darkStone,'wall',2.1],[earth,'grass',4.2],[iron,'iron',.52],[wood,'bark',1.0] ];
+ for(const [mat,name,tile] of bootPbr){Object.assign(mat,loadCemeteryMaterial(T,renderer,name,1,1));mat.color.setHex(name==='grass'?0x89917b:name==='iron'?0x777d85:0xa9a9a9);mat.normalScale.set(.9,.9);mat.roughness=1;
+  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   vec3 bp=(modelMatrix*vec4(position,1.0)).xyz;
+   vec3 bn=abs(mat3(modelMatrix)*normal);
+   vec2 buv=(bn.y>max(bn.x,bn.z)?bp.xz:bn.x>bn.z?bp.zy:bp.xy)/${tile.toFixed(2)};
+   #ifdef USE_MAP
+    vMapUv=buv;
+   #endif
+   #ifdef USE_NORMALMAP
+    vNormalMapUv=buv;
+   #endif
+   #ifdef USE_ROUGHNESSMAP
+    vRoughnessMapUv=buv;
+   #endif`);};mat.customProgramCacheKey=()=>`boot-pbr-${name}-${tile}`;mat.needsUpdate=true;}
  const boxGeo=new T.BoxGeometry(1,1,1),cylinder=new T.CylinderGeometry(1,1,1,8),sphere=new T.SphereGeometry(1,8,6),cone=new T.ConeGeometry(1,1,7);
  function object(g,mat,x,y,z,sx,sy,sz,parent=landscape){const o=new T.Mesh(g,mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
  object(boxGeo,earth,0,-.15,0,85,.3,85);object(boxGeo,darkStone,0,.005,-4,2.9,.03,22);menuScene.add(new T.HemisphereLight(0x93b8e3,0x42322b,1.35));const moonLight=new T.DirectionalLight(0xa6c8ff,1.9);moonLight.position.set(-14,22,-18);menuScene.add(moonLight);
