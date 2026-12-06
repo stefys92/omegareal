@@ -1,0 +1,5 @@
+OmegaReal V12 - Selettore DEVLAN VR
+Impostazioni > Grafica VR oppure pulsante ENTRA IN VR: Bilanciata, Massima qualità grafica, Fluida.
+I profili V11 agiscono sulla foveazione XR (0.65, 0, 1 rispettivamente). La selezione è persistente in locale e i link espliciti vrQuality prevalgono all’avvio. Il profilo si può cambiare anche dal menu XR, quando la piattaforma supporta la foveazione.
+Nessun cambiamento a materiali, scene o gameplay.
+Per GitHub aggiornare index.html, assets/menu/menu.js e vr/index.html rispettando le cartelle.
