@@ -11,14 +11,14 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  function wall(parent,x,z,w,d,y=0){local(parent,mats.wall,x,y+1.5,z,w,3,d,true,y);}
  function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
  // A continuous path around the enclosure and an external woodland floor.
- B(outside,mats.ground,43,-.18,13,28,.32,64);
+ B(outside,mats.ground,54,-.18,13,8,.32,64);
  B(outside,mats.path,35,.005,24,12,.035,2.2);B(outside,mats.path,40,.009,21,2.1,.035,8);
  const foliage=new T.MeshStandardMaterial({map:leafMap,color:0x526d3b,side:T.DoubleSide,roughness:.94});
  foliage.onBeforeCompile=s=>{s.uniforms.treeClock=treeClock;s.vertexShader='uniform float treeClock;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=.10*sin(treeClock*2.0+position.y*4.0);');};
  const distant=new T.ConeGeometry(1,1,7),trunk=new T.CylinderGeometry(.65,1,1,7);
  const count=mode==='pc'?95:58;
  for(let i=0;i<count;i++){const x=31+rand()*23,z=-20+rand()*61;if(Math.abs(x-hx)<6&&Math.abs(z-hz)<6||Math.abs(z-24)<2.1&&x<43)continue;const k=.75+rand()*.65,green=i%3!==0;trees.push({x,z,r:.45*k});const close=z>5&&z<32&&x<49;part(outside,close?treeGeos[i%treeGeos.length]:trunk,treeBark,x,close?0:3*k,z,close?k:.28*k,close?k:6*k,close?k:.28*k,0,rand()*6.28);
- if(green){if(!close){part(outside,distant,foliage,x,5*k,z,1.9*k,4*k,1.9*k);continue;}for(let j=0;j<(mode==='pc'?38:22);j++){const a=j*2.399,r=(.5+rand()*1.8)*k;part(outside,leafGeo,foliage,x+Math.cos(a)*r,(4.1+rand()*2.9)*k,z+Math.sin(a)*r,.65*k,.65*k,.65*k,rand()*3,rand()*6.28,rand()*3);}}}
+ if(green){if(!close){part(outside,distant,foliage,x,5*k,z,1.9*k,4*k,1.9*k);continue;}for(let j=0;j<(mode==='pc'?95:58);j++){const a=j*2.399,r=(.5+rand()*1.8)*k;part(outside,leafGeo,foliage,x+Math.cos(a)*r,(4.1+rand()*2.9)*k,z+Math.sin(a)*r,.65*k,.65*k,.65*k,rand()*3,rand()*6.28,rand()*3);}}}
  // Ground and first floor: door openings, hall, kitchen and bathroom.
  local(house,mats.floor,0,.03,0,10,.12,8);
  for(const y of [0,level]){const p=y?upper:house;wall(p,-5,0,.22,8,y);wall(p,5,0,.22,8,y);wall(p,0,-4,10,.22,y);if(y){wall(p,0,4,10,.22,y);}else{wall(p,-3,4,4,.22,y);wall(p,3,4,4,.22,y);}}
@@ -64,7 +64,7 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  function target(){const {x,y,z}=rig.position;const near=(a,b,c,r=1.65)=>Math.hypot(x-a,z-b)<r&&Math.abs(y-c)<1.6;
  for(const [id,it] of Object.entries(items))if(!state[id]&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
  if(state.lanterna&&state.fiammiferi&&!state.lit&&near(hx,hz+4,0,3))return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
- if(stair(x,z)&&!state.lit)return {label:'Il piano superiore è buio. Accendi la lanterna.'};
+ if((stair(x,z)||Math.abs(x-(hx+4.05))<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:'Il piano superiore è buio. Accendi la lanterna.'};
  if(state.innaffiatoio&&!state.water&&near(hx-3.65,hz-2.9,0))return {label:'Riempi innaffiatoio al lavandino — E',action:()=>{state.water=true;dirty();}};
  if(Math.hypot(x,z-29.7)<2&&!state.gate&&state.tenaglie)return {label:'Taglia il lucchetto con le tenaglie — E',action:()=>{state.gate=true;dirty();}};
  return null;}
