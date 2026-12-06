@@ -30,7 +30,7 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  const cabinetPaint=new T.MeshStandardMaterial({color:0x626e61,roughness:.87});
  const wornTrim=new T.MeshStandardMaterial({color:0x473326,roughness:.92});
 
- function finish(m,file,tile,profile={}){tileSizes.set(m,tile);return configureCaretakerMaterial(T,m,'textures/casa_custode/'+file+'.webp',anisotropy,profile);}
+ function finish(m,file,tile,profile={}){tileSizes.set(m,tile);return configureCaretakerMaterial(T,m,'assets/devlan-materials/'+file+'.webp',anisotropy,profile);}
  finish(cabinetPaint,'legno_vecchio',1.2);finish(wornTrim,'legno_vecchio',1.2);finish(bedIron,'metallo_arrugginito',.8);
  const waterMat=new T.MeshStandardMaterial({color:0x526d69,roughness:.22,metalness:.05,transparent:true,opacity:.83,depthWrite:false});
  const moving=[],movingTargets=[]; const ray=new T.Raycaster(),aimCenter=new T.Vector2();

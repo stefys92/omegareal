@@ -2,9 +2,9 @@ import {applyMaterialRelief} from './devlan-relief.mjs?v=87';
 // DevLAN caretaker close-up profile: shared immutable texture channels and metric UVs.
 const textures=new Map();
 const pbrNames=new Set(['muro_scrostato','intonaco_umido','pietra_muschio','legno_vecchio','pavimento_usurato','legno_porta_verticale','metallo_arrugginito','lino_trama_v8','tessuto_polveroso','velluto_damasco_v9','sedile_pelle','tappeto_damasco_v10','tegole_v8']);
-const pbrDir='textures/casa_custode/pbr-v11/';
+const pbrDir='assets/devlan-materials/';
 export function loadCaretakerTexture(T,url,callback,anisotropy=8,{data=false,clamp=false}={}){
- const address=new URL(url,import.meta.url);address.searchParams.set('v','11');
+ const address=new URL(url,import.meta.url);address.searchParams.set('v','105');
  const key=`${address.href}:${data}:${clamp}`;let entry=textures.get(key);
  if(entry){entry.texture.anisotropy=Math.max(entry.texture.anisotropy,anisotropy);if(entry.ready)callback(entry.result);else entry.callbacks.push(callback);return entry.texture;}
  entry={ready:false,callbacks:[callback],texture:null,result:null};textures.set(key,entry);
