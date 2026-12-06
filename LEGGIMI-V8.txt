@@ -1,0 +1,9 @@
+OMEGAREAL - CASA DEL CUSTODE V8 (revisione privata)
+
+Avvio: estrarre l'intero ZIP, entrare in omegareal-main e fare doppio clic su Avvia-OmegaReal.bat. Fermare prima eventuali server V7 sulla porta 8000. Il BAT avvia il server su 127.0.0.1. Le dipendenze CDN originali del gioco restano invariate.
+
+Qualità: materiali dedicati per lino, pelle, porta in legno verticale e tetto. Rilievo DevLAN esistente con attenuazione per distanza; variazione cromatica a bassa frequenza per attenuare la ripetizione. Niente nuova pipeline WebGPU/Nanite: nella V7 il renderer è WebGLRenderer e nei moduli disponibili non è stato identificato un sistema Nanite integrabile.
+
+Prestazioni: geometrie statiche indicizzate, culling a settori per dettagli del bosco e cunicolo, texture condivise, due luci sotterranee riutilizzabili al posto di otto, aggiornamenti ridotti per il pozzo fermo. HUD con frame time medio, P95 e scala DevLAN fuori XR.
+
+Test: sintassi JS, istanziazione della scena in PC/cel/vr tramite Three.js 0.187.0 locale (il gioco usa 0.170.0 da CDN), confronto geometrico con asset sostitutivi per alberi e caricamenti GLTF/texture simulati. Non sono misure di FPS. Chromium non ha potuto accedere al server locale nell'ambiente di verifica (ERR_BLOCKED_BY_ADMINISTRATOR). Restano da verificare rendering, shader, interazioni e FPS reali nel browser/Quest. Nessuna pubblicazione o modifica del repository.

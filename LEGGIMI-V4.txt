@@ -1,0 +1,1 @@
+V4 locale: scala a destra, gradini aperti, passaggio a sinistra, vano sottoscala posteriore, UV metriche carrozza, proiezione DevLAN viali, fiamma DevLAN e dissolvenza luci locali. Nessun cambio renderer. Verifica sintattica, non collaudo grafico o VR. Avviare con BAT nella cartella superiore dopo aver chiuso il server precedente.

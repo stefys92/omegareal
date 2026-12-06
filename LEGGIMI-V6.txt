@@ -1,0 +1,6 @@
+V6 locale: mira al secchio e clicca (o select VR); animazione LoopOnce per attivazione.
+Mobili secondari con vani e ante; selezione delle ante tramite raycast centrale.
+Ramoscelli con shader vento separato, tronchi statici.
+Sotterraneo: margine collisioni, apertura terreno, rampa di osservazione e feritoia sotto il ritratto.
+Avvia-OmegaReal.bat incluso. Verifiche statiche JS, non collaudo grafico o VR.
+DevLAN esistente preservato. Nessuna pubblicazione.

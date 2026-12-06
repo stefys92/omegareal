@@ -1,0 +1,16 @@
+OMEGAREAL - CASA DEL CUSTODE V10 - revisione locale
+
+Avvio: estrarre tutto, chiudere il server precedente, doppio clic su Avvia-OmegaReal.bat.
+Server Python su 127.0.0.1:8000, non esposto in rete. Dipendenze CDN originali invariate.
+
+Interventi:
+- Fiammiferi raccolti con E / clic / grilletto VR in prossimità del cassetto aperto, senza centrare obbligatoriamente la scatola. Apertura più ampia; accensione lanterna prioritaria.
+- Tappeto damascato con bordo e UV intere; legno verticale per botola e botti, pietra DevLAN per cunicolo, pavimento in pietra del cimitero.
+- Grate con materiale condiviso dal cancello originale del cimitero, due ante apribili e collisioni secondo la rotazione.
+- Cunicolo spostato fisicamente dietro la parete del ritratto, risalita finale e due aperture effettive corrispondenti alle pupille; nessuna uscita nella tomba.
+- Collisioni aggiunte/rafforzate per basamento del pozzo (raggio 2,24 m più margine giocatore), carrozza, ante, cassetto, sedie, alberi, botti, grate e confini del sotterraneo.
+- Riutilizzo materiali DevLAN, settori statici di pavimento e soffitto, geometrie condivise per le cerchiature.
+
+Verifica: sintassi JavaScript, simulazione movimento con passi di 10 cm e interazioni nelle configurazioni pc/cel/vr, raggi geometrici per passaggi e aperture nelle pupille. Test Node con Three.js 0.187 disponibile localmente, texture simulate; gioco originale Three.js 0.170. Nessun rendering visivo, nessuna misura FPS, nessun collaudo con controller XR fisici. Altezza occhi desktop 1,65 m: in XR dipende dall'altezza reale dell'utente. Collisioni semplificate, non fisica completa per ciascun oggetto decorativo.
+
+V9 intatta. Nessuna pubblicazione o invio a servizi esterni.
