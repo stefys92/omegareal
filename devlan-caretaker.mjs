@@ -23,14 +23,17 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  local(house,mats.floor,0,.03,0,10,.12,8);
  for(const y of [0,level]){const p=y?upper:house;wall(p,-5,0,.22,8,y);wall(p,5,0,.22,8,y);wall(p,0,-4,10,.22,y);if(y){wall(p,0,4,10,.22,y);}else{wall(p,-3,4,4,.22,y);wall(p,3,4,4,.22,y);}}
  // Lower partitions with doors at z=0.8.
- for(const x of [-1.6,1.6]){wall(house,x,-1.7,.16,4.6);wall(house,x,2.8,.16,2.4);}
+ for(const x of [-1.6,1.6]){wall(house,x,-1.7,.16,4.6);wall(house,x,3.55,.16,.9);}
  // Upstairs floor cutout over staircase on the east side.
- local(upper,mats.floor,-.9,level-.08,0,8.2,.18,8);local(upper,mats.floor,4.1,level-.08,-2.8,1.8,.18,2.4);
+ local(upper,mats.floor,-.9,level-.08,0,8.2,.18,8);local(upper,mats.floor,4.1,level-.08,-3.6,1.8,.18,.8);
  wall(upper,-1.6,-1.65,.18,4.7,level);wall(upper,-1.6,2.85,.18,2.3,level);
- wall(upper,1.6,-1.65,.18,4.7,level);wall(upper,1.6,2.85,.18,2.3,level);
+ wall(upper,1.6,-1.05,.18,3.5,level);wall(upper,1.6,2.85,.18,2.3,level);
  // Straight staircase rises northwards, with a landing at the top.
  for(let i=0;i<15;i++){const z=3.25-i*.43,y=(i+1)*level/15;local(house,mats.wood,4.05,y-.10,z,1.55,.20,.46);}
- local(house,mats.wood,3.15,1.5,0,.12,2.8,6.6);
+ local(house,mats.wood,3.15,1.5,-.4,.12,2.8,5.8);
+ // Open lower approach and upper landing. Balusters share one geometry/material batch.
+ for(let i=0;i<15;i++){const z=3.25-i*.43,y=(i+1)*level/15;local(house,mats.wood,3.29,y+.43,z,.065,.86,.065);local(house,mats.wood,3.29,y+.84,z,.105,.10,.46);}
+ local(upper,mats.floor,4.05,level-.08,-3.15,1.65,.18,1.7);
  // Pitched roof, eaves, chimney and shutter frames.
  for(const side of [-1,1])part(house,box,mats.roof,hx+side*2.7,7.05,hz,5.9,.18,8.8,0,0,-side*.37);
  local(house,mats.stone,2,7.25,-2,.75,2,.75);
@@ -44,6 +47,26 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  local(house,mats.wood,-3.5,.40,1.9,1.25,.8,.8,true);
  local(house,mats.stone,2.7,.35,-2.8,1.15,.7,1.7,true);local(house,mats.stone,2.7,.78,-2.8,1.1,.12,1.6);
  local(house,mats.stone,2.65,.45,.0,.55,.9,.55,true);
+ // Abandoned interior: framed doors, skirting, beams, worn furniture and clutter.
+ for(const y of [0,level]){const q=y?upper:house;for(const x of [-4.78,4.78])local(q,mats.wood,x,y+.17,0,.12,.28,7.6);local(q,mats.wood,0,y+.17,-3.78,9.5,.28,.12);for(const x of [-1.6,1.6]){for(const z of [.63,2.25])local(q,mats.wood,x,y+1.12,z,.24,2.24,.11);local(q,mats.wood,x,y+2.25,1.44,.24,.14,1.7);}}
+ for(let z=-3;z<=3;z+=1.5)local(house,mats.wood,-2.5,2.82,z,4.8,.18,.17);
+ // Kitchen table and chairs, cupboards, shelves, old dishes, pots and jars.
+ local(house,mats.wood,-3.45,.84,.05,1.35,.13,1.0,true);
+ for(const dx of [-.54,.54])for(const dz of [-.35,.35])local(house,mats.wood,-3.45+dx,.41,.05+dz,.10,.82,.10);
+ for(const z of [-1.0,1.0]){local(house,mats.wood,-3.65,.46,z,.48,.12,.47);local(house,mats.wood,-3.65,.83,z+(z<0?-.2:.2),.48,.68,.09);for(const dx of [-.17,.17])for(const dz of [-.17,.17])local(house,mats.wood,-3.65+dx,.22,z+dz,.055,.44,.055);}
+ for(const y of [1.65,2.15]){local(house,mats.wood,-4.65,y,-2.25,.48,.10,2.2);for(let i=0;i<5;i++)part(house,cyl,i%2?mats.iron:mats.stone,hx-4.65,y+.17,hz-3.1+i*.36,.11,.25,.11);}
+ for(let i=0;i<3;i++)part(house,cyl,mats.stone,hx-3.65+i*.23,.94,hz+.05,.16,.035,.16);
+ local(house,mats.wood,-3.65,1.43,-3.52,2.15,.85,.35);for(let i=0;i<3;i++){local(house,mats.wood,-4.34+i*.69,1.43,-3.32,.62,.76,.045);local(house,mats.iron,-4.1+i*.69,1.43,-3.28,.045,.13,.045);}
+ // Entry coat rack and crooked pictures, dusty rug and boxes.
+ local(house,mats.cloth,0,.108,2.4,1.45,.025,1.6);local(house,mats.wood,.95,1.45,3.7,.32,1.8,.12);for(let i=0;i<3;i++)local(house,mats.iron,.95,1.75+i*.25,3.61,.12,.06,.16);
+ local(house,mats.wood,-.85,1.7,-3.74,.65,.82,.08);local(house,mats.cloth,-.85,1.7,-3.68,.54,.70,.025);
+ // Bathroom: enamel tub, plumbing, towel rail and broken mirror.
+ local(house,mats.iron,2.72,.80,-3.4,.055,.60,.055);local(house,mats.iron,2.72,1.06,-3.23,.055,.055,.33);local(house,mats.wood,2.7,1.85,-3.72,.72,.95,.10);local(house,mats.glass,2.7,1.85,-3.65,.60,.82,.025);local(house,mats.cloth,2.05,1.2,-1.1,.20,.63,.40);
+ // Bedroom desks, bedside lamps (off), headboards and wardrobes.
+ for(const x of [-3.25,2.7]){local(upper,mats.wood,x,level+1.05,-3.5,1.55,1.2,.15);local(upper,mats.wood,x-.9,level+.42,-1.7,.45,.84,.45,true,level);part(upper,cyl,mats.iron,hx+x-.9,level+.98,hz-1.7,.04,.26,.04);part(upper,cyl,mats.cloth,hx+x-.9,level+1.17,hz-1.7,.18,.22,.18);local(upper,mats.wood,x,level+1.14,3.46,1.4,2.28,.65,true,level);for(const dx of [-.32,.32])local(upper,mats.iron,x+dx,level+1.15,3.10,.055,.17,.055);local(upper,mats.cloth,x,level+.026,.15,1.3,.028,1.75);}
+ // Wall damp patches and scattered litter, batched and non-colliding.
+ for(let i=0;i<18;i++){const z=-3.3+rand()*6.6;local(house,mats.damp,-4.855,.3+rand()*1.25,z,.012,.2+rand()*.65,.2+rand()*.7);local(upper,mats.damp,-4.855,level+.3+rand()*1.25,z,.012,.2+rand()*.65,.2+rand()*.7);}
+ for(let i=0;i<16;i++){const x=-4.5+rand()*8.8,z=-3.4+rand()*6.8;part(house,box,mats.rag,hx+x,.106,hz+z,.10+rand()*.16,.015,.15,0,rand()*6.28);}
  for(const x of [-3.25,2.7]){local(upper,mats.wood,x,level+.35,-2.45,1.45,.7,2.1,true,level);local(upper,mats.cloth,x,level+.78,-2.45,1.4,.23,1.95);local(upper,mats.cloth,x,level+.94,-3.12,1.15,.16,.50);local(upper,mats.wood,x,level+.62,1.8,1.35,1.24,.6,true,level);}
  // Derelict carriage with upholstered bench and four wheels.
  const cx=34,cz=25.7;B(outside,mats.carriage,cx,.8,cz,2.6,.6,1.5,true);B(outside,mats.velvet,cx,1.25,cz+.38,1.95,.35,.65);B(outside,mats.velvet,cx,1.68,cz+.68,1.95,.8,.22);for(const dx of [-1,1])for(const dz of [-.85,.85]){part(outside,wheel,mats.iron,cx+dx*1.03,.65,cz+dz,.65,.65,.65);for(let i=0;i<8;i++)part(outside,box,mats.wood,cx+dx*1.03,.65,cz+dz,.055,1.20,.055,0,0,i*Math.PI/4);}
@@ -57,18 +80,21 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  item('innaffiatoio',hx+2.7,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});
  for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();b.parent.add(m);}
  const light=new T.PointLight(0xffbd73,0,7,2);scene.add(light);
+ const kitchenLight=new T.PointLight(0xffd5a0,0,5.2,2);kitchenLight.position.set(hx-3.5,2.5,hz-.3);scene.add(kitchenLight);
+ const entryLight=new T.PointLight(0xb7c9dc,0,4.5,2);entryLight.position.set(hx,2.1,hz+3);scene.add(entryLight);
+ const lampShade=new T.MeshStandardMaterial({color:0x706045,roughness:.8,emissive:0xffba70,emissiveIntensity:.35});mesh(house,new T.CylinderGeometry(.13,.25,.2,12),lampShade,hx-3.5,2.58,hz-.3);
  function inside(x,z){return Math.abs(x-hx)<4.88&&Math.abs(z-hz)<3.88;}
  function stair(x,z){return x>hx+3.26&&x<hx+4.84&&z<hz+3.5&&z>hz-3.45;}
- function blocked(x,z){if(Math.abs(x-29)<.45&&z>=-32.5&&z<=30.5)return true;if(Math.abs(z+32)<.45&&Math.abs(x)<29)return true;if(Math.abs(z-30)<.45&&Math.abs(x)<29&&!(state.gate&&Math.abs(x)<2.12))return true;if(stair(x,z)&&!state.lit&&rig.position.y<.3&&z<hz+3.0)return true;for(const t of trees)if(Math.hypot(x-t.x,z-t.z)<t.r)return true;for(const c of colliders)if(Math.abs(rig.position.y-c.floor)<1.55&&Math.abs(x-c.x)<c.w+.16&&Math.abs(z-c.z)<c.d+.16)return true;return false;}
- function floor(x,z,base){if(!inside(x,z))return base;if(stair(x,z))return state.lit?Math.max(0,Math.min(level,(hz+3.5-z)/6.7*level)):0;return rig.position.y>1.65?level:.10;}
+ function blocked(x,z){if(Math.abs(x-29)<.45&&z>=-32.5&&z<=30.5)return true;if(Math.abs(z+32)<.45&&Math.abs(x)<29)return true;if(Math.abs(z-30)<.45&&Math.abs(x)<29&&!(state.gate&&Math.abs(x)<2.12))return true;if(stair(x,z)&&!state.lit&&z<hz+2.65)return true;for(const t of trees)if(Math.hypot(x-t.x,z-t.z)<t.r)return true;for(const c of colliders)if(Math.abs(rig.position.y-c.floor)<1.55&&Math.abs(x-c.x)<c.w+.16&&Math.abs(z-c.z)<c.d+.16)return true;return false;}
+ function floor(x,z,base){if(!inside(x,z))return base;if(stair(x,z))return Math.max(.10,Math.min(state.lit?level:.35,(hz+3.5-z)/6.7*level));return rig.position.y>1.65?level:.10;}
  function target(){const {x,y,z}=rig.position;const near=(a,b,c,r=1.65)=>Math.hypot(x-a,z-b)<r&&Math.abs(y-c)<1.6;
  for(const [id,it] of Object.entries(items))if(!state[id]&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
- if(state.lanterna&&state.fiammiferi&&!state.lit&&near(hx,hz+4,0,3))return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
- if((stair(x,z)||Math.abs(x-(hx+4.05))<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:'Il piano superiore è buio. Accendi la lanterna.'};
+ if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
+ if((stair(x,z)||Math.abs(x-(hx+4.05))<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?'È troppo buio. Accendi la lanterna.':'È troppo buio. Trova la lanterna.'};
  if(state.innaffiatoio&&!state.water&&near(hx-3.65,hz-2.9,0))return {label:'Riempi innaffiatoio al lavandino — E',action:()=>{state.water=true;dirty();}};
  if(Math.hypot(x,z-29.7)<2&&!state.gate&&state.tenaglie)return {label:'Taglia il lucchetto con le tenaglie — E',action:()=>{state.gate=true;dirty();}};
  return null;}
- function update(time){const {x,y,z}=rig.position;outside.visible=x>12;house.visible=x>22;upper.visible=x>22;light.position.set(x+.25,y+1.45,z+.15);light.intensity=state.lit?15+Math.sin(time*.008)*.7:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20;}
+ function update(time){const {x,y,z}=rig.position;outside.visible=x>12;house.visible=x>22;upper.visible=x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; kitchenLight.intensity=nearHouse&&y<1.4?13:0;entryLight.intensity=nearHouse&&y<1.4?4:0;light.position.set(x+.25,y+1.45,z+.15);light.intensity=state.lit?15+Math.sin(time*.008)*.7:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20;}
  function restore(v){for(const k of Object.keys(state))state[k]=!!v?.[k];dirty();}
  return {state,blocked,floor,target,update,inside,restore};
 }
