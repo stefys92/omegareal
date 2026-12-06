@@ -1,10 +1,10 @@
-import {applyMaterialRelief} from './devlan-relief.mjs?v=87';
+import {applyMaterialRelief} from './devlan-relief.mjs?v=106';
 // DevLAN caretaker close-up profile: shared immutable texture channels and metric UVs.
 const textures=new Map();
 const pbrNames=new Set(['muro_scrostato','intonaco_umido','pietra_muschio','legno_vecchio','pavimento_usurato','legno_porta_verticale','metallo_arrugginito','lino_trama_v8','tessuto_polveroso','velluto_damasco_v9','sedile_pelle','tappeto_damasco_v10','tegole_v8']);
 const pbrDir='assets/devlan-materials/';
 export function loadCaretakerTexture(T,url,callback,anisotropy=8,{data=false,clamp=false}={}){
- const address=new URL(url,import.meta.url);address.searchParams.set('v','105');
+ const address=new URL(url,import.meta.url);address.searchParams.set('v','106');
  const key=`${address.href}:${data}:${clamp}`;let entry=textures.get(key);
  if(entry){entry.texture.anisotropy=Math.max(entry.texture.anisotropy,anisotropy);if(entry.ready)callback(entry.result);else entry.callbacks.push(callback);return entry.texture;}
  entry={ready:false,callbacks:[callback],texture:null,result:null};textures.set(key,entry);
@@ -48,7 +48,7 @@ export function applyCaretakerSurface(T,material,{strength=.018,bump=.008,variat
 export function configureCaretakerMaterial(T,material,url,anisotropy=8,overrides={}){
  const name=url.split('/').pop().replace(/\.\w+$/,'');
  const masonry=/muro|intonaco|pietra|tegole|stone-color/.test(name),fabric=/tessuto|lino|velluto|tappeto|pelle/.test(name),label=/fiammiferi/.test(name),rug=/tappeto_damasco/.test(name);
- const profile={strength:masonry?.018:fabric?.004:.010,bump:masonry?.012:.006,variation:masonry?.10:fabric?0:.05,relief:!fabric&&!label,microScale:rug?60:masonry?24:fabric?24:18,microStrength:masonry?.48:fabric?.32:.24,...overrides};
+ const profile={strength:masonry?.010:fabric?.004:.010,bump:masonry?.012:.006,variation:masonry?.10:fabric?0:.05,relief:!fabric&&!label,microScale:rug?60:masonry?24:fabric?24:18,microStrength:masonry?.32:fabric?.32:.24,...overrides};
  // Printed labels must never acquire a relief from the printed letters.
  if(label){profile.relief=false;profile.bump=0;profile.variation=0;}
  const read=(path,data=false,clamp=false)=>new Promise(resolve=>loadCaretakerTexture(T,path,resolve,anisotropy,{data,clamp}));
