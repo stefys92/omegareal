@@ -6,6 +6,9 @@
     "start": "electron .",
     "dist": "electron-builder --win portable"
   },
+  "dependencies": {
+    "three": "0.170.0"
+  },
   "devDependencies": {
     "electron": "^35.0.0",
     "electron-builder": "^26.0.0"

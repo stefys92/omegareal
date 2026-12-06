@@ -6,6 +6,10 @@ on:
       - 'android/**'
       - 'index.html'
       - 'assets/**'
+      - 'devlan-*.mjs'
+      - 'musica/**'
+      - 'sfondi/**'
+      - 'textures/**'
       - 'cel/**'
       - 'vr/**'
       - '*.mp3'
@@ -37,11 +41,10 @@ jobs:
       - name: Bundle mobile game and local assets
         run: |
           mkdir -p android/app/src/main/assets/vendor/three
-          cp index.html android/app/src/main/assets/
-          cp -r assets android/app/src/main/assets/
+          cp index.html devlan-*.mjs android/app/src/main/assets/
+          cp -r assets musica sfondi textures android/app/src/main/assets/
           npm install --prefix "$RUNNER_TEMP/omega-deps" --no-audit --no-fund three@0.170.0
           cp -r "$RUNNER_TEMP/omega-deps/node_modules/three/build" "$RUNNER_TEMP/omega-deps/node_modules/three/examples" android/app/src/main/assets/vendor/three/
-          sed -i 's|https://cdn.jsdelivr.net/npm/three@0.170.0/|./vendor/three/|g' android/app/src/main/assets/index.html
       - name: Build signed release candidates
         working-directory: android
         run: gradle assembleRelease -PbuildNumber=$GITHUB_RUN_NUMBER
@@ -79,7 +82,16 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: adb install dist/OmegaReal-Android.apk && adb shell am start -W -n com.omegareal.cemetery/.MainActivity
+          script: |
+            adb install dist/OmegaReal-Android.apk
+            adb logcat -c
+            adb shell am start -W -n com.omegareal.cemetery/.MainActivity
+            for attempt in $(seq 1 36); do
+              if adb logcat -d -s OmegaReal:I | grep -q 'OmegaReal menu ready'; then exit 0; fi
+              sleep 5
+            done
+            adb logcat -d -s OmegaReal:I chromium:E AndroidRuntime:E
+            exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: OmegaReal-signed-APK

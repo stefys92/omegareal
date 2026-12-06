@@ -1,5 +1,4 @@
-import {projectMasonryMaterial} from './devlan-cemetery.mjs?v=108';
-import {applyMaterialRelief} from './devlan-relief.mjs?v=108';
+import {applyMaterialRelief} from './devlan-relief.mjs?v=108.1';
 // DevLAN caretaker close-up profile: shared immutable texture channels and metric UVs.
 const textures=new Map();
 const pbrNames=new Set(['muro_scrostato','intonaco_umido','pietra_muschio','legno_vecchio','pavimento_usurato','legno_porta_verticale','metallo_arrugginito','lino_trama_v8','tessuto_polveroso','velluto_damasco_v9','sedile_pelle','tappeto_damasco_v10','tegole_v8']);
@@ -49,7 +48,7 @@ export function applyCaretakerSurface(T,material,{strength=.018,bump=.008,variat
 export function configureCaretakerMaterial(T,material,url,anisotropy=8,overrides={}){
  const name=url.split('/').pop().replace(/\.\w+$/,'');
  const masonry=/muro|intonaco|pietra|tegole|stone-color/.test(name),fabric=/tessuto|lino|velluto|tappeto|pelle/.test(name),label=/fiammiferi/.test(name),rug=/tappeto_damasco/.test(name);
- const mausoleumWall=/^(muro_scrostato|intonaco_umido|pietra_muschio)$/.test(name);
+ const masonryPbr=/^(muro_scrostato|intonaco_umido|pietra_muschio)$/.test(name);
  const profile={strength:masonry?.010:fabric?.004:.010,bump:masonry?.012:.006,variation:masonry?.10:fabric?0:.05,relief:!fabric&&!label,microScale:rug?60:masonry?24:fabric?24:18,microStrength:masonry?.32:fabric?.32:.24,...overrides};
  // Printed labels must never acquire a relief from the printed letters.
  if(label){profile.relief=false;profile.bump=0;profile.variation=0;}
@@ -57,16 +56,16 @@ export function configureCaretakerMaterial(T,material,url,anisotropy=8,overrides
  const existingStone=name==='stone-color';
  const maps=existingStone?['assets/devlan-materials/stone-normal.jpg','assets/devlan-materials/stone-rough.jpg']:pbrNames.has(name)?[pbrDir+name+'-normal.webp',pbrDir+name+'-rough.webp']:[];
  // Set matching maps atomically, so a new color never uses a previous material's normals.
- Promise.all([read(url,false,rug||label),...maps.map(path=>read(path,true,rug)),maps.length&&!mausoleumWall?read(pbrDir+'micro-normal.webp',true):Promise.resolve(null)]).then(([color,...rest])=>{
+ Promise.all([read(url,false,rug||label),...maps.map(path=>read(path,true,rug)),maps.length&&!masonryPbr?read(pbrDir+'micro-normal.webp',true):Promise.resolve(null)]).then(([color,...rest])=>{
   if(!color)return;
   const normal=maps.length?rest[0]:null,rough=maps.length?rest[1]:null,micro=maps.length?rest[2]:null;
   material.map=color;material.normalMap=normal;material.roughnessMap=rough;material.aoMap=null;material.bumpMap=null;
   if(normal)material.normalScale.set(masonry?1.05:fabric?.70:.90,masonry?1.05:fabric?.70:.90);
   if(rough)material.roughness=1;
-  if(mausoleumWall&&normal&&rough){
+  if(masonryPbr&&normal&&rough){
    material.normalScale.set(.9,.9);material.roughness=.98;material.metalness=0;material.bumpMap=null;
-   projectMasonryMaterial(material,2.1);material.needsUpdate=true;
-  }else applyCaretakerSurface(T,material,{...profile,micro:normal?micro:null});
+  }
+  applyCaretakerSurface(T,material,{...profile,micro:normal?micro:null});
  });
  return material;
 }

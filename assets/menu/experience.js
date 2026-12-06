@@ -1,4 +1,4 @@
-import {loadCemeteryMaterial} from '../../devlan-cemetery.mjs?v=108';
+import {loadCemeteryMaterial} from '../../devlan-cemetery.mjs?v=108.1';
 // V70 — shared menu/loading experience. Gameplay remains in index.html.
 export function createBootExperience({T,renderer,mode}){
  const boot=document.getElementById('villa-boot'),bar=document.getElementById('villa-boot-bar'),pct=document.getElementById('villa-boot-pct'),status=document.getElementById('villa-boot-status'),vrButton=document.getElementById('villa-boot-vr'),audioButton=document.getElementById('villa-boot-audio');
@@ -11,20 +11,6 @@ export function createBootExperience({T,renderer,mode}){
  const stone=new T.MeshStandardMaterial({color:0x62656a,roughness:.93}),darkStone=new T.MeshStandardMaterial({color:0x393e45,roughness:.85}),earth=new T.MeshStandardMaterial({color:0x282e33,roughness:.76}),iron=new T.MeshStandardMaterial({color:0x23252b,roughness:.75}),wood=new T.MeshStandardMaterial({color:0x242126,roughness:1}),warm=new T.MeshBasicMaterial({color:0xffbb62});
  // Match the gameplay PBR materials during the initial immersive loading scene.
  const bootPbr=[ [stone,'stone',1.45],[darkStone,'wall',2.1],[earth,'grass',4.2],[iron,'iron',.52],[wood,'bark',1.0] ];
- for(const [mat,name,tile] of bootPbr){Object.assign(mat,loadCemeteryMaterial(T,renderer,name,1,1));mat.color.setHex(name==='grass'?0x89917b:name==='iron'?0x777d85:0xa9a9a9);mat.normalScale.set(.9,.9);mat.roughness=1;
-  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-   vec3 bp=(modelMatrix*vec4(position,1.0)).xyz;
-   vec3 bn=abs(mat3(modelMatrix)*normal);
-   vec2 buv=(bn.y>max(bn.x,bn.z)?bp.xz:bn.x>bn.z?bp.zy:bp.xy)/${tile.toFixed(2)};
-   #ifdef USE_MAP
-    vMapUv=buv;
-   #endif
-   #ifdef USE_NORMALMAP
-    vNormalMapUv=buv;
-   #endif
-   #ifdef USE_ROUGHNESSMAP
-    vRoughnessMapUv=buv;
-   #endif`);};mat.customProgramCacheKey=()=>`boot-pbr-${name}-${tile}`;mat.needsUpdate=true;}
  const boxGeo=new T.BoxGeometry(1,1,1),cylinder=new T.CylinderGeometry(1,1,1,8),sphere=new T.SphereGeometry(1,8,6),cone=new T.ConeGeometry(1,1,7);
  function object(g,mat,x,y,z,sx,sy,sz,parent=landscape){const o=new T.Mesh(g,mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
  object(boxGeo,earth,0,-.15,0,85,.3,85);object(boxGeo,darkStone,0,.005,-4,2.9,.03,22);menuScene.add(new T.HemisphereLight(0x93b8e3,0x42322b,1.35));const moonLight=new T.DirectionalLight(0xa6c8ff,1.9);moonLight.position.set(-14,22,-18);menuScene.add(moonLight);
@@ -41,6 +27,20 @@ export function createBootExperience({T,renderer,mode}){
  function paint(){const key=percentage+'|'+label+'|'+assetDone+'|'+assetTotal+'|'+assetErrors;if(key===lastDraw)return;lastDraw=key;if(bar){bar.style.width=percentage+'%';bar.parentElement?.setAttribute('aria-valuenow',String(percentage));}if(pct)pct.textContent=percentage+'%';if(status)status.textContent=label+formatAssets();const g=ctx.createLinearGradient(0,0,1024,512);g.addColorStop(0,'rgba(8,12,20,.96)');g.addColorStop(1,'rgba(29,12,17,.92)');ctx.clearRect(0,0,1024,512);ctx.fillStyle=g;ctx.fillRect(0,0,1024,512);ctx.strokeStyle='#a88c60';ctx.lineWidth=4;ctx.strokeRect(14,14,996,484);ctx.strokeStyle='#59452d';ctx.lineWidth=1;ctx.strokeRect(27,27,970,458);ctx.textAlign='center';ctx.fillStyle='#eddbb6';ctx.font='28px Georgia';ctx.fillText('CAPITOLO IV',512,82);ctx.font='52px Georgia';ctx.fillText('LA VILLA DI SANGUE',512,157);ctx.font='29px Georgia';ctx.fillText('Il cimitero perduto',512,207);ctx.fillStyle='#161b25';ctx.fillRect(108,278,808,25);ctx.fillStyle='#a84236';ctx.fillRect(108,278,808*percentage/100,25);ctx.strokeStyle='#c8ad7b';ctx.strokeRect(108,278,808,25);ctx.font='30px Georgia';ctx.fillStyle='#efdec4';ctx.fillText(percentage+'%',512,349);ctx.font='24px sans-serif';ctx.fillText(label,512,394);ctx.font='20px sans-serif';ctx.fillStyle='#c3b5a2';ctx.fillText(assetTotal?assetDone+'/'+assetTotal+' risorse'+(assetErrors?' · '+assetErrors+' non disponibili':''):'Preparazione della scena',512,434);texture.needsUpdate=true;}
  const manager=T.DefaultLoadingManager;const old={start:manager.onStart,progress:manager.onProgress,load:manager.onLoad,error:manager.onError};
  manager.onStart=(url,n,total)=>{assetsBusy=true;assetDone=n;assetTotal=total;old.start?.(url,n,total);paint();};manager.onProgress=(url,n,total)=>{assetDone=n;assetTotal=total;old.progress?.(url,n,total);if(phase>=82)percentage=Math.max(percentage,Math.min(94,82+Math.floor(12*n/Math.max(1,total))));paint();};manager.onLoad=()=>{assetsBusy=false;old.load?.();paint();};manager.onError=url=>{assetErrors++;old.error?.(url);paint();};
+ for(const [mat,name,tile] of bootPbr){Object.assign(mat,loadCemeteryMaterial(T,renderer,name,1,1));mat.color.setHex(name==='grass'?0x89917b:name==='iron'?0x777d85:0xa9a9a9);mat.normalScale.set(.9,.9);mat.roughness=1;
+  mat.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   vec3 bp=(modelMatrix*vec4(position,1.0)).xyz;
+   vec3 bn=abs(mat3(modelMatrix)*normal);
+   vec2 buv=(bn.y>max(bn.x,bn.z)?bp.xz:bn.x>bn.z?bp.zy:bp.xy)/${tile.toFixed(2)};
+   #ifdef USE_MAP
+    vMapUv=buv;
+   #endif
+   #ifdef USE_NORMALMAP
+    vNormalMapUv=buv;
+   #endif
+   #ifdef USE_ROUGHNESSMAP
+    vRoughnessMapUv=buv;
+   #endif`);};mat.customProgramCacheKey=()=>`boot-pbr-${name}-${tile}`;mat.needsUpdate=true;}
  const music=document.getElementById('villa-menu-track')||new Audio('./musica/il-richiamo-della-notte.mp3');music.loop=true;music.preload='auto';window.__villaBootAudioOwned=true;let active=true,unlocked=!music.paused||!!window.__villaMenuAudioUnlocked,fade=0,settings={music:.82,musicOff:false};try{Object.assign(settings,JSON.parse(localStorage.getItem('villa4-settings')||'{}'));}catch{}
  // The exact user-supplied track is stored locally in the repository.
  music.addEventListener('error',()=>{console.warn('Musica del menu non disponibile',music.error);if(audioButton){audioButton.hidden=false;audioButton.textContent='Audio non disponibile';}});
@@ -58,6 +58,6 @@ export function createBootExperience({T,renderer,mode}){
  renderer.setAnimationLoop(drawBoot);paint();if(unlocked)syncAudio();
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  async function stage(n,name){phase=n;percentage=Math.max(percentage,n);label=name;paint();await wait(25);}
- async function finish(scene,camera){await stage(82,'Caricamento delle texture');const deadline=performance.now()+30000;while(assetsBusy&&performance.now()<deadline)await wait(60);const outstanding=assetsBusy;await stage(95,'Preparazione grafica');let compilePending=false;try{if(renderer.compileAsync){let compiled=false;await Promise.race([renderer.compileAsync(scene,camera).then(()=>{compiled=true;}),wait(15000)]);compilePending=!compiled;}else renderer.compile(scene,camera);}catch(e){console.warn('Preparazione grafica',e);compilePending=true;}await stage(100,assetErrors?'Pronto · alcune risorse non disponibili':outstanding||compilePending?'Pronto · risorse residue in caricamento':'Pronto');finished=true;loadPanel.visible=false;menuScene.remove(loadPanel);loadPanel.geometry.dispose();loadPanel.material.dispose();texture.dispose();if(boot)boot.hidden=true;manager.onStart=old.start;manager.onProgress=old.progress;manager.onLoad=old.load;manager.onError=old.error;}
+ async function finish(scene,camera){await stage(82,'Caricamento delle texture');const deadline=performance.now()+30000;while(assetsBusy&&performance.now()<deadline)await wait(60);await stage(95,'Preparazione grafica');let compilePending=false;try{if(renderer.compileAsync){let compiled=false;await Promise.race([renderer.compileAsync(scene,camera).then(()=>{compiled=true;}),wait(15000)]);compilePending=!compiled;}else renderer.compile(scene,camera);}catch(e){console.warn('Preparazione grafica',e);compilePending=true;}await stage(100,assetErrors?'Pronto · alcune risorse non disponibili':assetsBusy||compilePending?'Pronto · risorse residue in caricamento':'Pronto');finished=true;loadPanel.visible=false;menuScene.remove(loadPanel);loadPanel.geometry.dispose();loadPanel.material.dispose();texture.dispose();if(boot)boot.hidden=true;manager.onStart=old.start;manager.onProgress=old.progress;manager.onLoad=old.load;manager.onError=old.error;}
  return {menuScene,stage,finish,renderMenu,setMenuAudio,unlock,place,enterVR,ready:()=>finished};
 }

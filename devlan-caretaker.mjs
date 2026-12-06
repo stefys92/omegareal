@@ -1,12 +1,11 @@
 import {boltCutters,matchbox} from './devlan-pickups.mjs?v=102';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {projectGroundMaterial} from './devlan-cemetery.mjs';
+import {projectGroundMaterial} from './devlan-cemetery.mjs?v=108.2';
 import {makeFlameMaterial} from './devlan-flame.mjs';
-import {applyMaterialRelief} from './devlan-relief.mjs';
-import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=108';
+import {applyMaterialRelief} from './devlan-relief.mjs?v=108.1';
+import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=108.1';
 // DevLAN: external woodland and two-storey caretaker house.
-export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
+export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
  const root=new T.Group(),outside=new T.Group(),house=new T.Group(),upper=new T.Group();scene.add(root);root.add(outside,house,upper);
  const state={lanterna:false,fiammiferi:false,tenaglie:false,straccio:false,innaffiatoio:false,lit:false,water:false,gate:false,drawer:false,coachOpen:false};
  const hx=40,hz=17,level=3.0, stairX=1.48;let seed=8871;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -15,7 +14,7 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  const mats=materials, colliders=[],trees=[],batches=new Map(),items={}, cellarSolids=[]; const playerRadius=.22;
  // Metric UVs: preserve texel scale on each face instead of stretching a unit cube.
  const metricCache=new Map(),metricGeometries=new WeakSet();
- const tileSizes=new Map([[mats.wall,1.55],[mats.damp,1.55],[mats.floor,1.65],[mats.wood,.95],[mats.stone,1.25],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.path,2.4],[mats.carriage,1.4],[mats.velvet,.85]]);
+ const tileSizes=new Map([[mats.wall,1.55],[mats.damp,1.55],[mats.floor,1.65],[mats.wood,.95],[mats.stone,1.25],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.carriage,1.4],[mats.velvet,.85]]);
  function metricBox(w,h,d,tile,x=0,y=0,z=0){const key=[w,h,d,tile,x,y,z].join('/');if(metricCache.has(key))return metricCache.get(key);const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,n=g.attributes.normal;for(let i=0;i<uv.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i));uv.setXY(i,((a>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getX(i)+x))/tile,((b>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getY(i)+y))/tile);}metricCache.set(key,g);metricGeometries.add(g);return g;}
  const anisotropy=Math.min(8,maxAnisotropy);
  function fabric(color,roughness=.95){const m=new T.MeshStandardMaterial({color,roughness});return finish(m,'lino_trama_v8',.85,{bump:.002,relief:false});}
@@ -34,7 +33,14 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  finish(cabinetPaint,'legno_vecchio',1.2);finish(wornTrim,'legno_vecchio',1.2);finish(bedIron,'metallo_arrugginito',.8);
  const waterMat=new T.MeshStandardMaterial({color:0x526d69,roughness:.22,metalness:.05,transparent:true,opacity:.83,depthWrite:false});
  const moving=[],movingTargets=[]; const ray=new T.Raycaster(),aimCenter=new T.Vector2();
- function aimed(objects,max=3){const camera=rig.children.find(o=>o.isCamera);if(!camera)return null;camera.updateWorldMatrix(true,false);ray.setFromCamera(aimCenter,camera);ray.far=max;return ray.intersectObjects(objects,true)[0]||null;}
+ function aimed(objects,max=3,controller){
+  const camera=getViewCamera();
+  if(controller){controller.updateWorldMatrix(true,false);ray.setFromXRController(controller);}
+  else{if(!camera.isArrayCamera)camera.updateWorldMatrix(true,false);ray.setFromCamera(aimCenter,camera);}
+  for(const object of objects)object.updateWorldMatrix(true,true);
+  ray.far=max;
+  return ray.intersectObjects(objects,true)[0]||null;
+ }
  function panel(parent,mat,x,y,z,w,h,d,label,slide=false){const g=new T.Group();g.position.set(x-w/2,y,z);parent.add(g);const face=mesh(g,metricBox(w,h,d,tileSizes.get(mat)||1.2),mat,w/2,0,0);mesh(g,new T.BoxGeometry(.09,.045,.055),mats.iron,w-.13,0,d/2+.03);const a={g,x,y,z,w,h,d,label,slide,open:false};moving.push(a);movingTargets.push(g);return a;}
  function lp(parent,mat,x,y,z,w,h,d,label,slide=false){return panel(parent,mat,hx+x,y,hz+z,w,h,d,label,slide);}
  function cabinet(parent,x,y,z,w,h,d){const t=.045;for(const sign of [-1,1])local(parent,mats.wood,x+sign*(w-t)/2,y+h/2,z,t,h,d);for(const yy of [t/2,h-t/2])local(parent,mats.wood,x,y+yy,z,w-2*t,t,d);local(parent,mats.wood,x,y+h/2,z-d/2+t/2,w,h,t);colliders.push({x:hx+x,z:hz+z,w:w/2,d:d/2,floor:y});const dh=Math.min(.30,h*.38),dw=w-2*t-.014,dd=d-.09;local(parent,mats.wood,x,y+(h-dh)/2,z+d/2+.006,w-.035,h-dh-.045,.045);local(parent,mats.wood,x,y+h-dh-.025,z,w-2*t,.045,d-.045);const g=new T.Group();g.position.set(hx+x,y+h-dh/2-.025,hz+z);parent.add(g);const piece=(mat,px,py,pz,ww,hh,depth)=>mesh(g,metricBox(ww,hh,depth,tileSizes.get(mat)||1.2),mat,px,py,pz);piece(mats.wood,0,-dh/2+.025,0,dw,.045,dd);for(const side of [-1,1])piece(mats.wood,side*(dw-.035)/2,0,0,.035,dh-.055,dd);piece(mats.wood,0,0,-dd/2+.018,dw,dh-.055,.035);piece(mats.wood,0,0,d/2+.02,w-.035,dh-.022,.045);piece(mats.iron,0,0,d/2+.065,Math.min(.18,w*.36),.035,.06);const a={g,x:hx+x,y:y+h-dh/2-.025,z:hz+z,w,d,h:dh,label:'cassetto del mobile',slide:true,travel:Math.min(.32,d*.65),open:false};moving.push(a);movingTargets.push(g);}
@@ -44,10 +50,32 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  function wall(parent,x,z,w,d,y=0){local(parent,Math.abs(x)===2.65?mats.damp:mats.wall,x,y+1.5,z,w,3,d,true,y);}
  function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
  // A continuous path around the enclosure and an external woodland floor.
- B(outside,mats.ground,54,-.18,13,8,.32,64);B(outside,mats.path,19,.012,33,40,.035,2.1);B(outside,mats.path,39,.012,29,2.1,.035,10);
- B(outside,mats.path,35,.005,24,12,.035,2.2);B(outside,mats.path,40,.009,21,2.1,.035,8);
- projectGroundMaterial(mats.path,2.4);
- applyMaterialRelief(mats.path,{strength:.035,chunks:T.ShaderChunk});
+ B(outside,mats.ground,54,-.18,13,8,.32,64);
+ const paths=[[19,33,40,2.1],[39,29,2.1,10],[35,24,12,2.2],[40,23,2.1,4]];
+ const bounds=paths.map(([x,z,w,d])=>[x-w/2,x+w/2,z-d/2,z+d/2]);
+ const cuts=(axis)=>[...new Set(bounds.flatMap(rect=>rect.slice(axis,axis+2)))].sort((a,b)=>a-b);
+ const xs=cuts(0),zs=cuts(2),pathPositions=[],pathUvs=[],pathIndices=[];
+ for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){
+  const [left,right]=[xs[i-1],xs[i]], [back,front]=[zs[j-1],zs[j]];
+  const x=(left+right)/2,z=(back+front)/2;
+  if(!bounds.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d))continue;
+  const first=pathPositions.length/3;
+  for(const [px,pz] of [[left,back],[left,front],[right,front],[right,back]]){
+   pathPositions.push(px,-.013,pz);pathUvs.push(px,pz);
+  }
+  pathIndices.push(first,first+1,first+2,first,first+2,first+3);
+ }
+ const pathGeometry=new T.BufferGeometry();
+ pathGeometry.setAttribute('position',new T.Float32BufferAttribute(pathPositions,3));
+ pathGeometry.setAttribute('uv',new T.Float32BufferAttribute(pathUvs,2));
+ pathGeometry.setIndex(pathIndices);
+ pathGeometry.computeVertexNormals();
+ const approach=new T.Mesh(pathGeometry,mats.path);
+ approach.name='DevLAN-viale-custode';
+ approach.receiveShadow=mode==='pc';
+ root.add(approach);
+ projectGroundMaterial(mats.path,2.8,{map:mats.ground.map,tint:mats.ground.color,paths});
+ applyMaterialRelief(mats.path,{strength:.028,chunks:T.ShaderChunk});
  const foliage=new T.MeshStandardMaterial({map:leafMap,color:0x526d3b,side:T.DoubleSide,roughness:.94});
  foliage.onBeforeCompile=s=>{s.uniforms.treeClock=treeClock;s.vertexShader='uniform float treeClock;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=.045*sin(treeClock*2.0+position.y*4.0)*position.y;');};
  const twigMat=staticBark.clone();twigMat.onBeforeCompile=shader=>{shader.uniforms.treeClock=treeClock;shader.vertexShader="uniform float treeClock;\n"+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n transformed.x += .09 * pow(position.y+.5,2.0)*sin(treeClock*1.5+instanceMatrix[3].x); ");};twigMat.customProgramCacheKey=()=>"devlan-twig-v6";
@@ -56,9 +84,14 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  for(let i=0;i<count;i++){const x=31+rand()*23,z=-20+rand()*61;if(Math.hypot(x-40,z-9)<3||Math.abs(x-34)<3.6&&Math.abs(z-25.7)<3.2||Math.abs(x-hx)<8&&Math.abs(z-hz)<6||Math.abs(z-24)<2.1&&x<43||Math.abs(x-40)<2&&z>21||Math.abs(z-33)<2)continue;const k=.75+rand()*.65,green=i%3!==0;trees.push({x,z,r:.45*k});const close=z>5&&z<32&&x<49;part(outside,close?treeGeos[i%treeGeos.length]:trunk,staticBark,x,close?0:3*k,z,close?k:.28*k,close?k:6*k,close?k:.28*k,0,rand()*6.28);
  if(green){if(close){for(let j=0;j<12;j++){const a=j*2.399;part(outside,trunk,twigMat,x+Math.cos(a)*.65*k,(4.1+j*.16)*k,z+Math.sin(a)*.65*k,.025*k,1.4*k,.025*k,Math.sin(a)*.9,0,Math.cos(a)*.9);}}if(!close){part(outside,distant,foliage,x,5*k,z,1.9*k,4*k,1.9*k);continue;}for(let j=0;j<(mode==='pc'?420:220);j++){const a=j*2.399,r=(.5+rand()*1.8)*k;part(outside,leafGeo,foliage,x+Math.cos(a)*r,(4.1+rand()*2.9)*k,z+Math.sin(a)*r,.16*k,.21*k,.16*k,rand()*3,rand()*6.28,rand()*3);}}}
  // Ground and first floor: door openings, hall, kitchen and bathroom.
+ const entranceHeight=2.24,entranceWidth=1.94;
  local(house,mats.floor,-4.1,.03,0,5.8,.12,8);local(house,mats.floor,3.9,.03,0,6.2,.12,8);local(house,mats.floor,-.2,.03,2.25,2,.12,3.5);local(house,mats.floor,-.2,.03,-3.5,2,.12,1);
  for(const y of [0,level]){const p=y?upper:house;wall(p,-7,0,.22,8,y);wall(p,7,0,.22,8,y);wall(p,0,-4,14,.22,y);if(y){for(const x of [-4.9,4.9]){local(p,mats.wall,x,y+.55,4,1.55,1.10,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-6.3375,1.325],[0,8.25],[6.3375,1.325]])wall(p,x,4,w,.22,y);}else{for(const x of [-4.9,4.9]){local(p,mats.wall,x,y+.50,4,1.55,1,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-6.3375,1.325],[-2.5625,3.125],[2.5625,3.125],[6.3375,1.325]])wall(p,x,4,w,.22,y);}}
- // Lower partitions with doors at z=0.8.
+ // Close the masonry above the entrance leaf and the bathroom frame.
+ const entranceLintelBase=entranceHeight+.01;
+ local(house,mats.wall,0,(level+entranceLintelBase)/2,4,2,level-entranceLintelBase,.22);
+ local(house,mats.damp,2.65,2.65,3.35,.16,.70,1.30);
+ // Lower partitions with door openings.
  wall(house,-2.65,-2.05,.16,3.9);wall(house,-2.65,3.65,.16,.7);wall(house,2.65,-.65,.16,6.7);
  // Central freestanding staircase: 16 risers, clear landing, continuous U-shaped hall.
  local(upper,mats.floor,-3.31,level-.09,0,7.38,.18,8);
@@ -66,9 +99,9 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  local(upper,mats.floor,stairX,level-.09,-2.925,2.2,.18,2.15);
  local(upper,mats.floor,stairX,level-.09,3.325,2.2,.18,1.35);
  // Bedroom doors open directly from the wide rear landing.
- for(const x of [-2.65,2.65]){wall(upper,x,.9,.18,5.9,level);wall(upper,x,-3.85,.18,.3,level);local(upper,mats.wall,x,level+2.65,-2.9,.18,.7,1.65);}
- const stairStart=2.65,stairEnd=-1.85,stepDepth=(stairStart-stairEnd)/16;
- for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y-.085,z,1.8,.17,stepDepth+.008);}
+ for(const x of [-2.65,2.65]){wall(upper,x,.9,.18,5.9,level);wall(upper,x,-3.85,.18,.3,level);local(upper,mats.wall,x,level+2.65,-2.875,.18,.7,1.65);}
+ const stairStart=2.65,stairEnd=-1.85,stepDepth=(stairStart-stairEnd)/16,stepRise=level/16;
+ for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*stepRise;local(house,mats.wood,stairX,y-stepRise/2,z,1.8,stepRise,stepDepth);}
  for(const d of [-1,1]){part(house,box,mats.wood,hx+stairX+d*.84,2.44,hz+.4,.085,.085,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);for(let z=-1.65;z<2.66;z+=.45)local(upper,mats.wood,stairX+d*1.04,level+.45,z,.07,.9,.07);local(upper,mats.wood,stairX+d*1.04,level+.94,.40,.10,.10,4.5);}
  local(upper,mats.wood,stairX,level+.94,2.70,2.08,.10,.10);
  local(upper,mats.wood,0,level+3.05,0,14,.16,8);
@@ -110,7 +143,11 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  // Bedroom desks, bedside lamps (off), headboards and wardrobes.
  for(const x of [-5.25,5.25]){for(let j=0;j<7;j++)local(upper,bedIron,x-.6+j*.2,level+.83,-1.65,.025,.66,.025);local(upper,bedIron,x,level+1.16,-1.65,1.38,.045,.045);cabinet(upper,x+(x<0?-.75:.75),level,-1.7,.45,.84,.45);part(upper,cyl,mats.iron,hx+x+(x<0?-.75:.75),level+.98,hz-1.7,.04,.26,.04);part(upper,cyl,mats.cloth,hx+x+(x<0?-.75:.75),level+1.17,hz-1.7,.18,.22,.18);for(const dx of [-.675,.675])local(upper,mats.wood,x+dx,level+1.14,-3.46,.05,2.28,.65);for(const y of [.05,1.15,2.25])local(upper,mats.wood,x,level+y,-3.46,1.4,.05,.65);local(upper,mats.wood,x,level+1.14,-3.76,1.4,2.28,.05);colliders.push({x:hx+x,z:hz-3.46,w:.7,d:.325,floor:level});local(upper,mats.cloth,x,level+.026,.15,1.3,.028,1.75);}
  // Wall damp patches and scattered litter, batched and non-colliding.
- for(let i=0;i<16;i++){const x=-4.5+rand()*8.8,z=-3.4+rand()*6.8;part(house,box,mats.rag,hx+x,.106,hz+z,.10+rand()*.16,.015,.15,0,rand()*6.28);}
+ for(let i=0;i<16;i++){
+  const x=-4.5+rand()*8.8,z=-3.4+rand()*6.8,width=.10+rand()*.16,angle=rand()*6.28;
+  if(x>-1.45&&x<2.8&&z<1.6)continue;
+  part(house,box,mats.rag,hx+x,.106,hz+z,width,.015,.15,0,angle);
+ }
  for(const x of [-5.25,5.25]){const blanket=blankets[x<0?0:1];
  // Open iron frame, mattress, sheet and separate blanket. Preserve original collision footprint.
  colliders.push({x:hx+x,z:hz-.65,w:.725,d:1.05,floor:level});
@@ -203,27 +240,69 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  item('innaffiatoio',hx+4.5,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});
  // V5: independent entrance, rug and trapdoor.
  finish(darkMetal,'metallo_arrugginito',.8,{bump:.006,strength:.012}); // brass and enamel retain their own physical materials
- const front=lp(house,entranceMat,0,1.12,4.02,1.94,2.24,.12,'porta di ingresso');
- for(const zz of [-.072,.072]){for(const xx of [.13,1.81])mesh(front.g,metricBox(.15,2.15,.045,.75),entranceMat,xx,0,zz);for(const yy of [-1.0,0,1.0])mesh(front.g,metricBox(1.65,.16,.045,.75),entranceMat,.97,yy,zz);for(const yy of [-.51,.51])for(const xx of [.53,1.41])mesh(front.g,metricBox(.65,.78,.035,.75),entranceMat,xx,yy,zz);mesh(front.g,new T.SphereGeometry(.055,12,8),brass,1.73,-.08,zz*1.9);}
+ const front=lp(house,entranceMat,0,entranceHeight/2,4.02,entranceWidth,entranceHeight,.12,'porta di ingresso');
+ for(const z of [3.86,4.16]){
+  for(const x of [-1.025,1.025])local(house,mats.wood,x,1.17,z,.105,2.18,.075);
+  local(house,mats.wood,0,entranceHeight+.062,z,2.16,.124,.075);
+ }
+ const entranceRail=metricBox(1.65,.16,.045,.75).clone();
+ const railUvs=entranceRail.attributes.uv,railNormals=entranceRail.attributes.normal;
+ for(let i=0;i<railUvs.count;i++){
+  if(Math.abs(railNormals.getX(i))<.5)railUvs.setXY(i,-railUvs.getY(i),railUvs.getX(i));
+ }
+ for(const zz of [-.072,.072]){for(const xx of [.13,1.81])mesh(front.g,metricBox(.15,2.15,.045,.75),entranceMat,xx,0,zz);for(const yy of [-1.0,0,1.0])mesh(front.g,entranceRail,entranceMat,entranceWidth/2,yy,zz);for(const yy of [-.51,.51])for(const xx of [.53,1.41])mesh(front.g,metricBox(.65,.78,.035,.75),entranceMat,xx,yy,zz);mesh(front.g,new T.SphereGeometry(.055,12,8),brass,1.73,-.08,zz*1.9);}
  for(const d of [-1,1]){L(house,box,mats.roof,d*.89,2.94,4.75,1.94,.13,1.9,0,0,-d*.20);local(house,mats.wood,d*1.52,2.65,4.8,.14,.18,1.5);}
- const rug=mesh(house,new T.BoxGeometry(2.06,.035,3.54),rugMat,hx-.2,.19,hz-1.25);
+ const rugWidth=2.06,rugLength=3.54,rugBack=hz-1.25-rugLength/2;
+ const rug=mesh(house,new T.BoxGeometry(rugWidth,.035,rugLength),rugMat,hx-.2,.19,hz-1.25);
+ rug.name='DevLAN-tappeto';
+ const rugRollEnd=new T.MeshStandardMaterial({color:0x594032,roughness:1});
+ const rugRoll=mesh(house,new T.CylinderGeometry(.13,.13,rugWidth,18),[rugMat,rugRollEnd,rugRollEnd],hx-.2,.19,rugBack);
+ rugRoll.name='DevLAN-tappeto-arrotolato';
+ rugRoll.rotation.z=Math.PI/2;
+ let rugProgress=0;
+ function setRugProgress(progress){
+  rugProgress=progress;
+  const roll=T.MathUtils.clamp(progress/.75,0,1);
+  const move=T.MathUtils.smoothstep(progress,.75,1);
+  const remaining=1-roll;
+  rug.visible=remaining>.015;
+  rug.scale.z=Math.max(.015,remaining);
+  rug.position.z=rugBack+rugLength*(roll+remaining/2);
+  const radius=T.MathUtils.lerp(.025,.13,roll);
+  rugRoll.visible=progress>.015;
+  rugRoll.scale.set(radius/.13,1,radius/.13);
+  rugRoll.position.set(hx-.2+1.9*move,T.MathUtils.lerp(.17,.09,move)+radius,rugBack+rugLength*roll+.24*move);
+  rugRoll.rotation.x=roll*Math.PI*4;
+ }
+ setRugProgress(0);
  const hatchWood=finish(new T.MeshStandardMaterial({color:0xbba790,roughness:.88}),'legno_porta_verticale',1.45,{bump:.007,strength:.012,variation:.08});
- const cellarWall=finish(new T.MeshStandardMaterial({color:0xb8b4a8,roughness:.96}),'pietra_muschio',1.15,{bump:.012,strength:.017,variation:.10});
+ const cellarWall=finish(new T.MeshStandardMaterial({color:0xb8b4a8,roughness:.96}),'pietra_muschio',1.15,{relief:false,bump:0,variation:.10});
  const cellarFloor=mats.cellarPaving||finish(new T.MeshStandardMaterial({color:0xb0a99a,roughness:.96}),'pietra_muschio',1.8,{bump:.012,strength:.019,variation:.10});tileSizes.set(cellarFloor,1.5);
  const barrelWood=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.93}),'legno_porta_verticale',.85,{bump:.006,strength:.011,variation:.08});
  const grateMat=mats.gateIron||mats.iron;tileSizes.set(grateMat,.70);
  const hatch=new T.Group();hatch.position.set(hx-.2,.095,hz-3);house.add(hatch);mesh(hatch,metricBox(2,.12,3.5,1.2),hatchWood,0,0,1.75);mesh(hatch,new T.TorusGeometry(.09,.018,8,20),brass,0,.09,3.1).rotation.x=-Math.PI/2;
  let rugOpen=false,hatchOpen=false,below=false;
- const cellar=new T.Group();cellar.name='DevLAN-cellar';root.add(cellar);const fy=-3.6;
+ const ramp={left:hx-1.2,right:hx+.8,foot:hz-3,lip:hz+.5};
+ const withinRamp=(x,z)=>x>=ramp.left&&x<=ramp.right&&z>=ramp.foot&&z<=ramp.lip;
+ const nearRamp=x=>x>=ramp.left+playerRadius&&x<=ramp.right-playerRadius;
+ const cellar=new T.Group();cellar.name='DevLAN-cellar';cellar.visible=false;root.add(cellar);const fy=-3.6;
  // A continuous L-shaped underground route to the observation chamber behind the portrait.
  // The tunnel goes around the crypt, never through its occupied volume.
- const zones=[[38.8,40.8,14,17.5],[38.8,40.8,-38,14],[.1,38.8,-38,-35.6],[.1,2.5,-35.6,-34.11],[40.8,45,-8,-3],[34.5,38.8,-17,-12],[40.8,45,2,7]];
+ const zones=[[ramp.left,ramp.right,ramp.foot,ramp.lip],[ramp.left,ramp.right,-38,ramp.foot],[.1,38.8,-38,-35.6],[.1,2.5,-35.6,-34.11],[40.8,45,-8,-3],[34.5,38.8,-17,-12],[40.8,45,2,7]];
  const inZone=(x,z)=>zones.some(([a,b,c,d])=>x>=a-1e-5&&x<=b+1e-5&&z>=c-1e-5&&z<=d+1e-5);
  const eyeY=-1.15+(.5-108/600)*.9875, viewingFloor=eyeY-1.65;
  const observationFloor=(x,z)=>z<=-35.6?fy+(viewingFloor-fy)*T.MathUtils.clamp((10-x)/7,0,1):(z<-34.11&&z>=-35.6&&x>=.1&&x<=2.5?viewingFloor:fy);
  function slabs(mat,a,b,c,d,y,h){const nx=Math.ceil((b-a)/7),nz=Math.ceil((d-c)/7),dx=(b-a)/nx,dz=(d-c)/nz;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)B(cellar,mat,a+(i+.5)*dx,y,c+(j+.5)*dz,dx,h,dz);}
  function room(a,b,c,d){
-  if(c===14){for(const x of [a-.09,b+.09])B(cellar,cellarWall,x,-1.85,(c+d)/2,.18,3.9,d-c);return;}
+  if(c===ramp.foot){
+   // Bring the stone a little into the opening so it covers the terrain cut.
+   const linerInset=.015;
+   for(const x of [a-.09+linerInset,b+.09-linerInset])B(cellar,cellarWall,x,-1.85,(c+d)/2,.18,3.9,d-c);
+   for(const z of [c-.09+linerInset,d+.09-linerInset]){
+    B(cellar,cellarWall,(a+b)/2,-.12,z,b-a,.44,.18);
+   }
+   return;
+  }
   // Raise the last stretch by a physical stairway and keep its ceiling below grade.
   if(c===-38&&a<3){const sections=[[.1,3],[3,10],[10,b]];for(const [lo,hi] of sections){if(hi<=lo)continue;if(lo===3){for(let i=0;i<12;i++){const dx=(hi-lo)/12,x=lo+(i+.5)*dx,y=observationFloor(x,(c+d)/2);B(cellar,cellarFloor,x,y-.12,(c+d)/2,dx+.002,.24,d-c);}}else slabs(cellarFloor,lo,hi,c,d,observationFloor((lo+hi)/2,(c+d)/2)-.12,.24);}}
   else slabs(cellarFloor,a,b,c,d,observationFloor((a+b)/2,(c+d)/2)-.12,.24);
@@ -233,12 +312,16 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
    const along=w>l,n=Math.ceil((along?w:l)/.4);
    for(let i=0;i<n;i++){const xx=x+(along?((i+.5)/n-.5)*w:0),zz=z+(!along?((i+.5)/n-.5)*l:0);if(inZone(xx+(along?0:.22),zz+(along?.22:0))&&inZone(xx-(along?0:.22),zz-(along?.22:0)))continue;
     if(c===-35.6&&along&&Math.abs(z-d)<.01)continue; // existing crypt wall is the terminal wall, with eye apertures only.
-    const bottom=observationFloor(xx,zz)-.15,top=roofY+.09;B(cellar,cellarWall,xx,(top+bottom)/2,zz,along?w/n+.003:.18,top-bottom,along?.18:l/n+.003);
+    const bottom=observationFloor(xx,zz)-.15,top=roofY+.09;B(cellar,cellarWall,xx,(top+bottom)/2,zz,along?w/n:.18,top-bottom,along?.18:l/n);
    }
   }
  }
  zones.forEach(z=>room(...z));
- for(let i=0;i<16;i++)B(cellar,cellarFloor,39.8,.10-(i+1)*3.70/16-.08,17.5-(i+.5)*3.5/16,1.8,.16,3.5/16);
+ const cellarStepRise=3.70/16,cellarStepDepth=(ramp.lip-ramp.foot)/16;
+ for(let i=0;i<16;i++){
+  const y=.10-(i+1)*cellarStepRise;
+  B(cellar,cellarFloor,39.8,y-cellarStepRise/2,ramp.lip-(i+.5)*cellarStepDepth,2,cellarStepRise,cellarStepDepth);
+ }
  // Grates span the cell frontage, with a hinged 1.25 m opening and masonry jambs.
  function cellGate(x,z){const width=5,opening=1.25,half=opening/2,bar=.045;
   const solid=(zz,len)=>{cellarSolids.push({x,z:zz,w:.065,d:len/2});};
@@ -255,34 +338,41 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  const barrelGeo=new T.LatheGeometry([[0,0],[.29,0],[.32,.04],[.37,.32],[.37,.60],[.32,.88],[.29,.92],[0,.92]].map(([x,y])=>new T.Vector2(x,y)),24);
  const barrelUv=barrelGeo.attributes.uv;for(let i=0;i<barrelUv.count;i++)barrelUv.setX(i,barrelUv.getX(i)*2.5);
  for(let i=0;i<5;i++){const x=43.9,z=2.55+i*.92;part(cellar,barrelGeo,barrelWood,x,fy,z,1,1,1);for(const y of [.10,.43,.80])part(cellar,y===.43?hoopLarge:hoopSmall,grateMat,x,fy+y,z,1,1,1,Math.PI/2);cellarSolids.push({x,z,w:.38,d:.38});}
- const cellarAnchors=[[39.8,12],[39.8,0],[39.8,-12],[39.8,-24],[39.8,-36.8],[30,-36.8],[18,-36.8],[6,-36.8],[1.3,-35]].map(([x,z])=>new T.Vector3(x,observationFloor(x,z)+2.05,z));const cellarLights=Array.from({length:2},()=>{const l=new T.PointLight(0xffc48a,0,8,2);scene.add(l);return l;});let lastCellarLight=-Infinity;const lanternWorld=new T.Vector3();function updateCellarLights(time){if(time-lastCellarLight<90)return;lastCellarLight=time;const nearest=cellarAnchors.map(p=>({p,d:p.distanceTo(rig.position)})).sort((a,b)=>a.d-b.d);cellarLights.forEach((l,i)=>{const a=nearest[i];l.position.copy(a.p);l.intensity=(below||hatchOpen)?13*(1-T.MathUtils.smoothstep(a.d,6,9)):0;});}
- let wellMixer,wellAction,wellBucket,wellModel,wellPlaying=false;
- const wellPos=new T.Vector3(40,0,9);const wellRadius=2.24;
- const wellStone=finish(new T.MeshStandardMaterial({color:0xc2b39a,roughness:.93}),'pietra_muschio',1.2,{bump:.007,strength:.012});
- const wellWater=new T.MeshStandardMaterial({color:0x435f60,metalness:.08,roughness:.32});
- const wellRope=finish(new T.MeshStandardMaterial({color:0xa28b61,roughness:1}),'tessuto_polveroso',.5,{bump:.001,relief:false});
- const wellWood=finish(new T.MeshStandardMaterial({color:0xaa9275,roughness:.9}),'legno_vecchio',.8,{bump:.004,relief:false});
- const wellIron=finish(new T.MeshStandardMaterial({color:0x888078,roughness:.75,metalness:.5}),'metallo_arrugginito',.8,{bump:.003,relief:false});
- new GLTFLoader().load('assets/models/pozzo-custode.glb',g=>{
-  wellModel=g.scene;wellModel.position.copy(wellPos);outside.add(wellModel);
-  const staticGroups=new Map(),oldMaterials=new Set(),staticMeshes=[];
-  wellModel.updateMatrixWorld(true);const inv=new T.Matrix4().copy(wellModel.matrixWorld).invert();
-  wellModel.traverse(o=>{if(/Secchio.*Doghe.*cerchiature/i.test(o.name))wellBucket=o;if(!o.isMesh)return;
-   const old=o.material,name=old.name||'';oldMaterials.add(old);
-   o.material=/acqua/i.test(name)?wellWater:/canapa/i.test(name)?wellRope:/secchio/i.test(name)?wellWood:/ferro/i.test(name)?wellIron:wellStone;
-   o.castShadow=false;o.receiveShadow=false;
-   let animated=!!o.morphTargetInfluences;for(let p=o;p&&p!==wellModel;p=p.parent)if(/ASSE.*(Secchio|Puleggia)|Corda.*dinamica/i.test(p.name))animated=true;
-   if(animated)return;
-   const geo=o.geometry.clone();geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));
-   if(!staticGroups.has(o.material))staticGroups.set(o.material,[]);staticGroups.get(o.material).push(geo);staticMeshes.push(o);
+ const cellarAnchors=[[39.8,16],[39.8,12],[39.8,0],[39.8,-12],[39.8,-24],[39.8,-36.8],[30,-36.8],[18,-36.8],[6,-36.8],[1.3,-35]].map(([x,z])=>new T.Vector3(x,(z===16?-1.49:observationFloor(x,z))+2.05,z));const cellarLights=Array.from({length:2},()=>{const l=new T.PointLight(0xffc48a,0,8,2);scene.add(l);return l;});let lastCellarLight=-Infinity;const lanternWorld=new T.Vector3();function updateCellarLights(time){if(time-lastCellarLight<90)return;lastCellarLight=time;const nearest=cellarAnchors.map(p=>({p,d:p.distanceTo(rig.position)})).sort((a,b)=>a.d-b.d);cellarLights.forEach((l,i)=>{const a=nearest[i];l.position.copy(a.p);l.intensity=(below||hatchOpen)?13*(1-T.MathUtils.smoothstep(a.d,6,9)):0;});}
+ const wellPos=new T.Vector3(40,0,9),wellRadius=2.24;
+ const wellModel=new T.Group();
+ wellModel.name='DevLAN-pozzo-gotico';
+ wellModel.position.copy(wellPos);
+ outside.add(wellModel);
+ const wellWater=new T.MeshStandardMaterial({color:0x435f60,roughness:.23,metalness:.08});
+ const wellRope=finish(new T.MeshStandardMaterial({color:0x92816a,roughness:.95}),'tessuto_polveroso',.5,{relief:false});
+ let wellBucket,wellMixer,wellAction,wellPlaying=false;
+ new GLTFLoader().load('assets/models/pozzo-custode.glb',gltf=>{
+  gltf.scene.traverse(object=>{
+   if(!object.isMesh)return;
+   if(/^Secchio.*Doghe.*cerchiature/i.test(object.name))wellBucket=object;
+   const name=object.material.name;
+   if(/acqua/i.test(name))object.material=wellWater;
+   else if(/canapa/i.test(name))object.material=wellRope;
+   else if(/secchio/i.test(name))object.material=mats.wood;
+   else if(/ferro/i.test(name))object.material=mats.iron;
+   else object.material=mats.stone;
   });
-  for(const [mat,geos] of staticGroups){const merged=mergeGeometries(geos,false);if(merged){const m=new T.Mesh(merged,mat);m.name='DevLAN-pozzo-statico';wellModel.add(m);for(const o of staticMeshes)if(o.material===mat){o.removeFromParent();o.geometry.dispose();}}for(const geo of geos)geo.dispose();}
-  for(const m of oldMaterials)m.dispose();
-  wellMixer=new T.AnimationMixer(wellModel);if(g.animations.length){wellAction=wellMixer.clipAction(g.animations[0]);wellAction.setLoop(T.LoopOnce,1);wellAction.clampWhenFinished=true;wellAction.play();wellMixer.update(0);wellAction.paused=true;wellMixer.addEventListener('finished',()=>{wellPlaying=false;});}
- },undefined,e=>console.warn('Pozzo non caricato',e));
- function playWell(){if(wellAction&&!wellPlaying){wellPlaying=true;wellAction.reset();wellAction.enabled=true;wellAction.paused=false;wellAction.play();}}
+  wellModel.add(gltf.scene);
+  const clip=gltf.animations[0];
+  if(!clip)return;
+  wellMixer=new T.AnimationMixer(gltf.scene);
+  wellAction=wellMixer.clipAction(clip).setLoop(T.LoopOnce,1);
+  wellAction.clampWhenFinished=true;
+  wellMixer.addEventListener('finished',()=>{wellPlaying=false;});
+ },undefined,error=>console.warn('Pozzo non caricato',error));
+ function playWell(){
+  if(!wellAction||wellPlaying)return;
+  wellPlaying=true;
+  wellAction.reset().play();
+ }
  function panelBlocked(a,x,z){const angle=a.g.rotation.y,dx=x-a.g.position.x,dz=z-a.g.position.z,lx=Math.cos(angle)*dx-Math.sin(angle)*dz,lz=Math.sin(angle)*dx+Math.cos(angle)*dz;return lx> -playerRadius&&lx<a.w+playerRadius&&Math.abs(lz)<a.d/2+playerRadius&&rig.position.y<a.y+a.h/2&&rig.position.y+1.6>a.y-a.h/2;}
- function undergroundBlocked(x,z){if(x>39.02&&x<40.58&&z>=17.25&&z<18.3)return false;const r=playerRadius;return ![[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.707,r*.707],[-r*.707,r*.707],[r*.707,-r*.707],[-r*.707,-r*.707]].every(([a,b])=>inZone(x+a,z+b))||cellarSolids.some(c=>Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)||moving.some(a=>a.cellar&&panelBlocked(a,x,z));}
+ function undergroundBlocked(x,z){if(nearRamp(x)&&z>=ramp.lip-playerRadius&&z<=ramp.lip+playerRadius)return false;const r=playerRadius;return ![[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.707,r*.707],[-r*.707,r*.707],[r*.707,-r*.707],[-r*.707,-r*.707]].every(([a,b])=>inZone(x+a,z+b))||cellarSolids.some(c=>Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)||moving.some(a=>a.cellar&&panelBlocked(a,x,z));}
  // DevLAN static batching: retain normals and UVs, index vertices, bound each exterior/cellar sector separately.
  const merged=new Map();const v=new T.Vector3(),n=new T.Vector3(),nm=new T.Matrix3();
  for(const [key,b] of batches){if(!metricGeometries.has(b.geo))continue;const k=b.parent.uuid+b.mat.uuid+b.cell;let out=merged.get(k);if(!out){out={parent:b.parent,mat:b.mat,pos:[],norm:[],uv:[],index:[]};merged.set(k,out);}const g=b.geo;for(const matrix of b.matrices){const base=out.pos.length/3;nm.getNormalMatrix(matrix);for(let i=0;i<g.attributes.position.count;i++){v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);n.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();out.pos.push(v.x,v.y,v.z);out.norm.push(n.x,n.y,n.z);out.uv.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i));}for(let i=0;i<g.index.count;i++)out.index.push(base+g.index.getX(i));}batches.delete(key);}
@@ -306,35 +396,67 @@ export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeB
  const lampShade=new T.MeshStandardMaterial({color:0x706045,roughness:.8,emissive:0xffba70,emissiveIntensity:.35});mesh(house,new T.CylinderGeometry(.13,.25,.2,12),lampShade,hx-5.3,2.58,hz-.3);
  function inside(x,z){return Math.abs(x-hx)<6.88&&Math.abs(z-hz)<3.88;}
  function stair(x,z){return Math.abs(x-hx-stairX)<.76&&z<=hz+2.65&&z>=hz-1.85;}
- function blocked(x,z){if(below)return undergroundBlocked(x,z);if(rig.position.y<1.6&&Math.hypot(x-wellPos.x,z-wellPos.z)<wellRadius+playerRadius)return true;if(moving.some(a=>!a.cellar&&!a.slide&&panelBlocked(a,x,z)))return true;if(hatchOpen&&x>38.8&&x<40.8&&z>14&&z<17.3&&rig.position.z<17.5)return true;if(!front.open&&Math.abs(x-hx)<.96&&Math.abs(z-hz-4.02)<.22)return true;if(Math.abs(x-29)<.45&&z>=-32.5&&z<=30.5)return true;if(Math.abs(z+32)<.45&&Math.abs(x)<29)return true;if(Math.abs(z-30)<.45&&Math.abs(x)<29&&!(state.gate&&Math.abs(x)<2.12))return true;if(stair(x,z)&&rig.position.y<.35&&rig.position.x<hx+stairX-.76&&z>hz-.725&&z<hz+2.4)return true;if(stair(x,z)&&!state.lit&&z<hz+2.0)return true;
+ function blocked(x,z,previousZ){if(below)return undergroundBlocked(x,z);if(hatchOpen&&withinRamp(x,z)&&(!nearRamp(x)||previousZ<ramp.lip||rig.position.y>.5))return true;if(wellModel.children.length&&rig.position.y<1.6&&Math.hypot(x-wellPos.x,z-wellPos.z)<wellRadius+playerRadius)return true;if(moving.some(a=>!a.cellar&&!a.slide&&panelBlocked(a,x,z)))return true;if(!front.open&&Math.abs(x-hx)<.96&&Math.abs(z-hz-4.02)<.22)return true;if(Math.abs(x-29)<.45&&z>=-32.5&&z<=30.5)return true;if(Math.abs(z+32)<.45&&Math.abs(x)<29)return true;if(Math.abs(z-30)<.45&&Math.abs(x)<29&&!(state.gate&&Math.abs(x)<2.12))return true;if(stair(x,z)&&rig.position.y<.35&&rig.position.x<hx+stairX-.76&&z>hz-.725&&z<hz+2.4)return true;if(stair(x,z)&&!state.lit&&z<hz+2.0)return true;
  if(rig.position.y>.38&&rig.position.y<2.8&&Math.abs(z-hz-.4)<2.25&&Math.abs(x-hx-stairX)>.76&&Math.abs(x-hx-stairX)<1.22)return true;
  if(rig.position.y>2.65&&Math.abs(z-hz-2.70)<.18&&Math.abs(x-hx-stairX)<1.12)return true;
  if(rig.position.y>2.65&&Math.abs(z-hz-.4)<2.25&&Math.abs(x-hx-stairX)>.88&&Math.abs(x-hx-stairX)<1.24)return true;
  if(Math.abs(x-cx)<1.82&&Math.abs(z-cz)<1.18){if(!state.coachOpen||Math.abs(x-cx)>.58||z<cz+.04)return true;}if(panelBlocked({g:coachDoor,w:1.48,h:1.52,d:.12,y:1.95},x,z))return true;
  for(const t of trees)if(Math.hypot(x-t.x,z-t.z)<t.r+playerRadius)return true;for(const c of colliders)if(Math.abs(rig.position.y-c.floor)<1.55&&Math.abs(x-c.x)<c.w+playerRadius&&Math.abs(z-c.z)<c.d+playerRadius)return true;return false;}
- function floor(x,z,base){const onRamp=x>=38.8&&x<=40.8&&z>=14&&z<=17.5;const rampY=.10-3.70*T.MathUtils.clamp((17.5-z)/3.5,0,1);if(below){if(z>17.5&&x>38.8&&x<40.8){below=false;return .10;}return onRamp?rampY:observationFloor(x,z);}if(hatchOpen&&onRamp&&rig.position.y<.5){below=true;return rampY;}if(!inside(x,z)){if(state.coachOpen&&Math.abs(x-cx)<.72&&Math.abs(z-cz)<1.12)return 1.10;if(state.coachOpen&&Math.abs(x-cx)<.72&&z>cz+1.12&&z<cz+1.42)return .48;return base;}if(stair(x,z)){const ramp=(hz+2.65-z)/4.5*level;if(rig.position.y<.35&&ramp>2.25)return .10;return Math.max(.10,Math.min(state.lit?level:.35,ramp));}return rig.position.y>2.6?level:.10;}
- function target(){const {x,y,z}=rig.position;const near=(a,b,c,r=1.65)=>Math.hypot(x-a,z-b)<r&&Math.abs(y-c)<1.6;
+ function floor(x,z,base){
+  const onRamp=withinRamp(x,z),rampY=.10-3.70*T.MathUtils.clamp((ramp.lip-z)/(ramp.lip-ramp.foot),0,1);
+  if(below){
+   if(z>ramp.lip&&nearRamp(x)){below=false;return .10;}
+   return onRamp?rampY:observationFloor(x,z);
+  }
+  if(hatchOpen&&onRamp&&nearRamp(x)&&rig.position.y<.5){below=true;return rampY;}if(!inside(x,z)){if(state.coachOpen&&Math.abs(x-cx)<.72&&Math.abs(z-cz)<1.12)return 1.10;if(state.coachOpen&&Math.abs(x-cx)<.72&&z>cz+1.12&&z<cz+1.42)return .48;return base;}if(stair(x,z)){const ramp=(hz+2.65-z)/4.5*level;if(rig.position.y<.35&&ramp>2.25)return .10;return Math.max(.10,Math.min(state.lit?level:.35,ramp));}return rig.position.y>2.6?level:.10;}
+ function target(controller){const {x,y,z}=rig.position;const aim=(objects,range)=>aimed(objects,range,controller);const near=(a,b,c,r=1.65)=>Math.hypot(x-a,z-b)<r&&Math.abs(y-c)<1.6;
  // Collect by gaze OR proximity once the drawer is physically open; don't require hitting a 17 cm box.
  if(!below&&state.drawer&&!state.fiammiferi&&near(hx-5.45,drawer.position.z,0,1.75)&&drawer.position.z>hz-2.45)return {label:'Raccogli i fiammiferi — E / grilletto VR / tocca',action:()=>{state.fiammiferi=true;items.fiammiferi.g.visible=false;dirty();}};
  if(!below&&state.drawer&&!state.fiammiferi&&near(hx-5.45,drawer.position.z,0,1.75))return {label:'Apertura del cassetto…'};
  if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
- if(!below&&near(hx-.2,hz-1.25,0,2.8)){if(!rugOpen&&aimed([rug],3.5))return {label:"Sposta il tappeto — E",action:()=>{rugOpen=true;}};if(rugOpen&&!hatchOpen&&aimed([hatch],3.5))return {label:"Apri la botola — E",action:()=>{hatchOpen=true;}};}
- if(below){if(z>-35.4&&z<-34.11&&x>.1&&x<2.5)return {label:"Osserva la stanza attraverso gli occhi del ritratto"};const hit=aimed(moving.filter(a=>a.cellar).map(a=>a.g),2.6);const a=hit&&moving.find(a=>a.cellar&&hit.object.parent===a.g);if(a)return {label:(a.open?'Chiudi ':'Apri ')+a.label+' — E',action:()=>{a.open=!a.open;}};return null;}
- if(!below&&wellBucket&&wellModel&&wellModel.visible&&Math.hypot(x-wellPos.x,z-wellPos.z)<4){const hit=aimed([wellModel],4);if(hit&&(()=>{for(let o=hit.object;o;o=o.parent)if(o===wellBucket)return true;return false;})())return {label:"Clicca sul secchio",action:playWell,clickOnly:true};}
+ if(!below&&near(hx-.2,hz-1.25,0,2.8)){if(!rugOpen&&aim([rug],3.5))return {label:"Sposta il tappeto — E",action:()=>{rugOpen=true;}};if(rugOpen&&rugProgress===1&&!hatchOpen&&aim([hatch],3.5)){
+   if(withinRamp(x,z))return {label:'Spostati sul bordo per aprire la botola'};
+   return {label:'Apri la botola — E / grilletto VR / tocca',action:()=>{hatchOpen=true;}};
+  }}
+ if(below){if(withinRamp(x,z)&&z>ramp.foot+.4)return {label:'Scala del sotterraneo · risali verso la casa'};if(z>-35.4&&z<-34.11&&x>.1&&x<2.5)return {label:"Osserva la stanza attraverso gli occhi del ritratto"};const hit=aim(moving.filter(a=>a.cellar).map(a=>a.g),2.6);const a=hit&&moving.find(a=>a.cellar&&hit.object.parent===a.g);if(a)return {label:(a.open?'Chiudi ':'Apri ')+a.label+' — E',action:()=>{a.open=!a.open;}};return null;}
+ if(!below&&wellBucket&&wellAction&&wellModel.visible&&Math.hypot(x-wellPos.x,z-wellPos.z)<4){
+   const hit=aim([wellModel],4);
+   for(let object=hit?.object;object;object=object.parent){
+    if(object===wellBucket)return {label:'Cala il secchio — E / grilletto VR / tocca',action:playWell};
+   }
+  }
  
- if(near(hx-5.45,drawer.position.z,0,2.0)&&aimed([drawer],2.7))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / clic',action:()=>{state.drawer=!state.drawer;dirty();}};
+ if(near(hx-5.45,drawer.position.z,0,2.0)&&aim([drawer],2.7))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / clic',action:()=>{state.drawer=!state.drawer;dirty();}};
  if(!below&&!state.tenaglie&&state.lit&&y>2.6&&near(hx-5.25,hz-3.46,level,1.9)&&moving.some(a=>a.label==='armadio'&&a.x<hx&&a.open&&Math.abs(a.g.rotation.y)>.7)){return {label:'Raccogli le tenaglie — E / grilletto VR / tocca',action:()=>{state.tenaglie=true;items.tenaglie.g.visible=false;dirty();}};}
- if(!below){const hit=aimed(movingTargets,2.6);const a=hit&&moving.find(a=>{let o=hit.object;while(o){if(o===a.g)return true;o=o.parent;}return false;});if(a&&!a.cellar)return {label:(a.open?"Chiudi ":"Apri ")+a.label+" — E",action:()=>{a.open=!a.open;}};}
+ if(!below){const hit=aim(movingTargets,2.6);const a=hit&&moving.find(a=>{let o=hit.object;while(o){if(o===a.g)return true;o=o.parent;}return false;});if(a&&!a.cellar)return {label:(a.open?"Chiudi ":"Apri ")+a.label+" — E",action:()=>{a.open=!a.open;}};}
  if(near(cx,cz+1.4,0,1.6)&&!state.coachOpen)return {label:'Apri lo sportello della carrozza — E',action:()=>{state.coachOpen=true;dirty();}};
  for(const [id,it] of Object.entries(items))if(id!=='fiammiferi'&&id!=='tenaglie'&&!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
- if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
  if((stair(x,z)||Math.abs(x-hx-stairX)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?'È troppo buio. Accendi la lanterna.':'È troppo buio. Trova la lanterna.'};
- if(near(hx-5.45,hz-2.77,0,1.35))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
  if(state.innaffiatoio&&!state.water&&near(hx-5.45,hz-2.9,0))return {label:'Riempi innaffiatoio al lavandino — E',action:()=>{state.water=true;dirty();}};
+ if(near(hx-5.45,hz-2.77,0,1.35))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
  if(Math.hypot(x,z-29.7)<2&&!state.gate&&state.tenaglie)return {label:'Taglia il lucchetto con le tenaglie — E',action:()=>{state.gate=true;dirty();}};
  return null;}
- let previousTime; function update(time){const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellMixer&&wellPlaying)wellMixer.update(elapsed);if(wellModel)wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const blend=1-Math.exp(-8*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);}rug.position.z=T.MathUtils.lerp(rug.position.z,hz-1.25+(rugOpen?3.6:0),1-Math.exp(-6*elapsed));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;const {x,y,z}=rig.position;outside.visible=(!below||y> -1.7)&&x>12;house.visible=(!below||y> -1.7)&&x>22;upper.visible=(!below||y> -1.7)&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-10.46*elapsed));coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?-1.5:0,1-Math.exp(-9.05*elapsed));carriedLantern.visible=state.lanterna;const camera=rig.children.find(o=>o.isCamera);if(camera){carriedLantern.position.set(.37,-.53,-.78).applyQuaternion(camera.quaternion).add(camera.position);carriedLantern.quaternion.copy(camera.quaternion);}carriedLantern.getWorldPosition(lanternWorld);light.position.copy(lanternWorld);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
+ let previousTime; function update(time){const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const blend=1-Math.exp(-8*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-10.46*elapsed));coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?-1.5:0,1-Math.exp(-9.05*elapsed));carriedLantern.visible=state.lanterna;const camera=rig.children.find(o=>o.isCamera);if(camera){carriedLantern.position.set(.37,-.53,-.78).applyQuaternion(camera.quaternion).add(camera.position);carriedLantern.quaternion.copy(camera.quaternion);}carriedLantern.getWorldPosition(lanternWorld);light.position.copy(lanternWorld);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
  metricCache.clear();
- function restore(v){for(const k of Object.keys(state))state[k]=!!v?.[k];dirty();}
- return {state,blocked,floor,target,update,inside,restore,underground:()=>below};
+ function snapshot(){
+  return {...state,rugOpen,hatchOpen,below,doors:moving.map(door=>door.open)};
+ }
+ function restore(saved){
+  for(const key of Object.keys(state))state[key]=!!saved?.[key];
+  const {x,y,z}=rig.position;
+  const legacyUnderground=y<-.3&&inZone(x,z);
+  below=typeof saved?.below==='boolean'?saved.below&&inZone(x,z):legacyUnderground;
+  hatchOpen=below||!!saved?.hatchOpen;
+  rugOpen=hatchOpen||!!saved?.rugOpen;
+  setRugProgress(rugOpen?1:0);
+  hatch.rotation.x=hatchOpen?-1.48:0;
+  cellar.visible=hatchOpen;
+  moving.forEach((door,i)=>{
+   door.open=!!saved?.doors?.[i];
+   if(door.slide)door.g.position.z=door.z+(door.open?door.travel:0);
+   else door.g.rotation.y=door.open?(door.openRotation??-1.5):(door.baseRotation??0);
+  });
+  dirty();
+ }
+ return {state,blocked,floor,target,update,inside,snapshot,restore,underground:()=>below};
 }

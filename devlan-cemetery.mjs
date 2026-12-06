@@ -19,6 +19,7 @@ export function loadCemeteryMaterial(T, renderer, name, repeatX, repeatY) {
 }
 
 export function projectGroundMaterial(material, tileSize, verge) {
+  const vergePaths = verge?.paths ?? [[0,0,4,65],[0,-5,50,2.4]];
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
       #include <uv_vertex>
@@ -61,9 +62,10 @@ export function projectGroundMaterial(material, tileSize, verge) {
         float gravelGray = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(gravelGray), 0.88) * vec3(0.90, 0.98, 1.06);
         vec2 groundXZ = vMapUv * ${tileSize.toFixed(2)};
-        float mainPath = min(2.0 - abs(groundXZ.x), 32.5 - abs(groundXZ.y));
-        float crossPath = min(25.0 - abs(groundXZ.x), 1.2 - abs(groundXZ.y + 5.0));
-        float pathInset = max(mainPath, crossPath);
+        float pathInset = -1000.0;
+        ${vergePaths.map(([x,z,width,depth])=>`pathInset = max(pathInset, min(
+          ${(width/2).toFixed(3)} - abs(groundXZ.x - (${x.toFixed(3)})),
+          ${(depth/2).toFixed(3)} - abs(groundXZ.y - (${z.toFixed(3)}))));`).join('\n')}
         if (pathInset < 0.75) {
           float edgeWidth = 0.12 + 0.30 * vergeNoise(groundXZ * 3.5);
           float crumbs = 0.17 * vergeNoise(groundXZ * 27.0);
@@ -74,7 +76,7 @@ export function projectGroundMaterial(material, tileSize, verge) {
       `);
     }
   };
-  material.customProgramCacheKey = () => `world-ground-${tileSize}-${Boolean(verge)}`;
+  material.customProgramCacheKey = () => `world-ground-${tileSize}-${verge ? JSON.stringify(vergePaths) : "plain"}`;
 }
 
 export function makeLeafTexture(T, renderer) {
@@ -144,7 +146,9 @@ export function projectMasonryMaterial(material, tileSize) {
       vec3 face = abs(masonryNormal);
       vec2 masonryUv = (face.y > max(face.x, face.z) ? masonryPosition.xz :
         face.x > face.z ? masonryPosition.zy : masonryPosition.xy) / ${tileSize.toFixed(2)};
-      vMapUv = masonryUv;
+      #ifdef USE_MAP
+        vMapUv = masonryUv;
+      #endif
       #ifdef USE_NORMALMAP
         vNormalMapUv = masonryUv;
       #endif

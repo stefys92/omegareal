@@ -21,6 +21,7 @@ export function applyMaterialRelief(material, detail) {
     previous.call(this, shader, renderer);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <map_fragment>", `
+        vec3 devlanBaseColor = diffuseColor.rgb;
         #include <map_fragment>
         vec2 devlanColorOffset = vec2(0.0);
         #if defined( USE_MAP ) && ${authoredHeight ? "defined( USE_BUMPMAP )" : "1"}
@@ -53,7 +54,7 @@ export function applyMaterialRelief(material, detail) {
               reliefColor = sRGBTransferEOTF(vec4(reliefColor, 1.0)).rgb;
             #endif
             float cavity = smoothstep(0.015, 0.15, baseHeight - refinedHeight);
-            diffuseColor.rgb = diffuse * reliefColor * (1.0 - 0.15 * fade * cavity);
+            diffuseColor.rgb = devlanBaseColor * reliefColor * (1.0 - 0.15 * fade * cavity);
           }
         #endif
       `);
