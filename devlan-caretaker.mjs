@@ -115,9 +115,19 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  const flame=p(g,new T.SphereGeometry(1,12,10),flameMat,0,.10,0,.022,.059,.022);const core=p(g,new T.SphereGeometry(1,10,8),flameCore,0,.084,0,.010,.030,.010);flame.visible=core.visible=false;flames.push({g,flame,core});}
  item('lanterna',cx,1.29,cz+.05,buildLantern);
  const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.position.set(.42,1.18,-.70);carriedLantern.visible=false;
- item('fiammiferi',hx-1.25,1.18,hz+4.65,g=>p(g,box,mats.matches,0,0,0,.18,.055,.12));
- item('tenaglie',hx-3.45,level+1.27,hz+1.8,g=>{for(const d of [-1,1]){p(g,box,mats.iron,d*.055,0,0,.055,.35,.045,0,d*.27);p(g,box,mats.wood,d*.11,-.16,0,.07,.22,.07,0,d*.27);}p(g,cyl,mats.iron,0,.12,0,.06,.045,.06,Math.PI/2);});
- item('straccio',hx+3.45,level+1.27,hz+1.8,g=>{p(g,box,mats.rag,0,0,0,.37,.09,.28,0,.13);});
+ // Physical pickup props: printed matchbox, forged pincers, draped fabric.
+ const cardboard=new T.MeshStandardMaterial({color:0x9a7446,roughness:.92});
+ const striker=new T.MeshStandardMaterial({color:0x482b20,roughness:1});
+ const matchWood=new T.MeshStandardMaterial({color:0xb99158,roughness:.9});
+ const matchRed=new T.MeshStandardMaterial({color:0x852526,roughness:.9});
+ const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=320;const lc=labelCanvas.getContext('2d');lc.fillStyle='#bd9a65';lc.fillRect(0,0,512,320);lc.strokeStyle='#78382a';lc.lineWidth=8;lc.strokeRect(12,12,488,296);lc.lineWidth=3;lc.strokeRect(25,25,462,270);lc.fillStyle='#712e22';lc.textAlign='center';lc.font='bold 54px Georgia';lc.fillText('FIAMMIFERI',256,180);lc.font='28px Georgia';lc.fillText('◆  DI SICUREZZA  ◆',256,232);for(let i=0;i<6500;i++){lc.fillStyle=i%2?'#53361a12':'#fff0bb20';lc.fillRect(rand()*512,rand()*320,1+rand()*3,1+rand()*3);}const labelMap=new T.CanvasTexture(labelCanvas);labelMap.colorSpace=T.SRGBColorSpace;const matchLabel=new T.MeshStandardMaterial({map:labelMap,roughness:.95});
+ item('fiammiferi',hx-1.25,1.14,hz+4.65,g=>{g.rotation.y=.27;p(g,box,cardboard,0,0,0,.19,.055,.12);p(g,box,matchLabel,0,.029,0,.19,.003,.12);p(g,box,striker,0,0,.061,.18,.041,.002);p(g,box,cardboard,.099,-.003,0,.014,.045,.103);for(let i=0;i<2;i++){const z=.075+i*.022;p(g,box,matchWood,0,-.021,z,.14,.006,.006,0,.02);p(g,new T.SphereGeometry(1,10,8),matchRed,.069,-.021,z,.010,.008,.008);}});
+ const handleGeo=new T.CapsuleGeometry(.024,.20,4,10);
+ const jawGeo=new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-.052,0,0),new T.Vector3(-.080,.055,0),new T.Vector3(-.060,.105,0),new T.Vector3(-.012,.12,0)]),12,.018,8,false);
+ item('tenaglie',hx-3.45,level+1.27,hz+1.8,g=>{g.rotation.x=-Math.PI/2;g.rotation.z=.38;for(const d of [-1,1]){p(g,handleGeo,mats.wood,d*.088,-.22,0,1,1,1,0,d*.27);p(g,box,mats.iron,d*.053,-.08,0,.035,.23,.033,0,d*.30);const jaw=p(g,jawGeo,mats.iron,0,.025,0,d,1,1);if(d<0)jaw.material=mats.iron;}p(g,cyl,mats.iron,0,.02,0,.053,.036,.053,Math.PI/2);p(g,cyl,mats.iron,0,.02,.025,.023,.014,.023,Math.PI/2);});
+ const clothMat=mats.rag.clone();clothMat.side=T.DoubleSide;clothMat.roughness=1;
+ const ragGeo=new T.PlaneGeometry(.42,.34,40,32);const rp=ragGeo.attributes.position;for(let i=0;i<rp.count;i++){const x=rp.getX(i),z=rp.getY(i),u=x/.21,v=z/.17;const edge=Math.max(Math.abs(u),Math.abs(v));const fold=.032*Math.sin(x*37+Math.sin(z*16)*1.3)+.018*Math.cos(z*29-x*11);rp.setXYZ(i,x*(1+.07*Math.sin(z*75)*edge**5),.035+.035*Math.exp(-((x+.05)**2+z*z)*42)+fold,z*(1+.055*Math.cos(x*83)*edge**6));}ragGeo.computeVertexNormals();
+ item('straccio',hx+3.45,level+1.255,hz+1.8,g=>{g.rotation.y=-.25;p(g,ragGeo,clothMat,0,0,0,1,1,1);const threadGeo=new T.CylinderGeometry(.0007,.001,1,4);for(let i=0;i<20;i++){const x=-.19+i*.019;const z=.17+rand()*.015;p(g,threadGeo,clothMat,x,.024,z,.9,.025+rand()*.018,.9,Math.PI/2,.12*Math.sin(i));}});
  item('innaffiatoio',hx+2.7,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});
  for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();b.parent.add(m);}
  const light=new T.PointLight(0xffbd73,0,7,2);scene.add(light);
