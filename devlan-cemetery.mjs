@@ -145,8 +145,12 @@ export function projectMasonryMaterial(material, tileSize) {
       vec2 masonryUv = (face.y > max(face.x, face.z) ? masonryPosition.xz :
         face.x > face.z ? masonryPosition.zy : masonryPosition.xy) / ${tileSize.toFixed(2)};
       vMapUv = masonryUv;
-      vNormalMapUv = masonryUv;
-      vRoughnessMapUv = masonryUv;
+      #ifdef USE_NORMALMAP
+        vNormalMapUv = masonryUv;
+      #endif
+      #ifdef USE_ROUGHNESSMAP
+        vRoughnessMapUv = masonryUv;
+      #endif
       #ifdef USE_EMISSIVEMAP
         vEmissiveMapUv = masonryUv;
       #endif

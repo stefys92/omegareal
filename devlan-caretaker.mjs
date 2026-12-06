@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {projectGroundMaterial} from './devlan-cemetery.mjs';
 import {makeFlameMaterial} from './devlan-flame.mjs';
 import {applyMaterialRelief} from './devlan-relief.mjs';
-import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=106';
+import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=107';
 // DevLAN: external woodland and two-storey caretaker house.
 export function createCaretaker({T,scene,rig,mode,maxAnisotropy=8,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
  const root=new T.Group(),outside=new T.Group(),house=new T.Group(),upper=new T.Group();scene.add(root);root.add(outside,house,upper);
