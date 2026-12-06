@@ -10,7 +10,7 @@ import {createVillaMenu} from './assets/menu/menu.js?v=109';
 import {createBootExperience} from './assets/menu/experience.js?v=108.1';
 import * as T from 'three';
 import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=108.1';
-import {createCaretaker} from './devlan-caretaker.mjs?v=109';
+import {createCaretaker} from './devlan-caretaker.mjs?v=109.1';
 import {makeFlameMaterial} from './devlan-flame.mjs?v=108';
 import {attachDevLan} from './devlan-runtime.mjs?v=108';
 import {applyMaterialRelief} from './devlan-relief.mjs?v=108.1';
@@ -221,7 +221,32 @@ for(const {g,items} of graveBatches.values()){const mesh=new T.InstancedMesh(g,g
 const treeClock={value:0},treeBark=new T.MeshStandardMaterial({...loadCemeteryMaterial(T,renderer,'bark',1,1),color:0xb3ada0,normalScale:new T.Vector2(.82,.82),roughness:1});
 treeBark.onBeforeCompile=shader=>{shader.uniforms.treeClock=treeClock;shader.vertexShader='uniform float treeClock;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float h=max(position.y,0.0); float bend=h*h*.0038; transformed.x+=bend*(0.6+0.4*sin(treeClock*1.6+position.z*.24)); transformed.z+=bend*.48*sin(treeClock*2.1+position.x*.31);');};
 const treeGeos=[];function limb(points,r){const curve=new T.CatmullRomCurve3(points);const rings=Math.max(4,points.length*3);const g=new T.TubeGeometry(curve,rings,r,6,false);const p=g.attributes.position,uv=g.attributes.uv,length=curve.getLength(),wrap=Math.max(1,Math.round(2*Math.PI*r));for(let j=0;j<=rings;j++){const c=curve.getPointAt(j/rings);const taper=1-.91*j/rings;for(let k=0;k<=6;k++){const i=j*7+k;uv.setXY(i,k/6*wrap,j/rings*length);p.setXYZ(i,c.x+(p.getX(i)-c.x)*taper,c.y+(p.getY(i)-c.y)*taper,c.z+(p.getZ(i)-c.z)*taper);}}g.computeVertexNormals();return g;}
-for(let type=0;type<4;type++){const gList=[],h=6.7+type*.45,V=(x,y,z)=>new T.Vector3(x,y,z);const trunk=[V(0,0,0),V(-.22,h*.26,.08),V(.31,h*.56,-.1),V(-.12,h*.8,.16),V(.35,h,.04)];gList.push(limb(trunk,.32));for(let root=0;root<4;root++){const angle=root*Math.PI/2+type*.37,len=.48+.12*((root+type)%3);const x=Math.cos(angle)*len,z=Math.sin(angle)*len;gList.push(limb([V(x*.15,.20,z*.15),V(x*.52,.06,z*.52),V(x,-.04,z)],.13));}for(let j=0;j<7;j++){const a=j*2.399+type*.8,y=h*(.28+j*.065),r=1.6+Math.sin(j*3.1+type)*.52;const p=V(.05,y,0),m=V(Math.cos(a)*r*.52,y+.55,Math.sin(a)*r*.52),q=V(Math.cos(a)*r,y+1.35,Math.sin(a)*r);gList.push(limb([p,m,q],.14-j*.008));for(let k=0;k<2;k++){const d=a+(k-.5)*.95,t=m.clone().lerp(q,.36+k*.35);const e=t.clone().add(V(Math.cos(d)*.8,.72+k*.12,Math.sin(d)*.8));gList.push(limb([t,t.clone().lerp(e,.5).add(V(0,-.12,0)),e],.045));const u=t.clone().lerp(e,.65);gList.push(limb([u,u.clone().add(V(Math.cos(d+.5)*.37,.38,Math.sin(d+.5)*.37))],.018));}}const pos=[],norm=[],uv=[];for(const gg of gList){const ng=gg.toNonIndexed();pos.push(...ng.attributes.position.array);norm.push(...ng.attributes.normal.array);uv.push(...ng.attributes.uv.array);gg.dispose();ng.dispose();}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeBoundingSphere();treeGeos.push(geo);}
+for(let type=0;type<4;type++){const gList=[],h=6.7+type*.45,V=(x,y,z)=>new T.Vector3(x,y,z);const trunk=[V(0,0,0),V(-.22,h*.26,.08),V(.31,h*.56,-.1),V(-.12,h*.8,.16),V(.35,h,.04)];const stem=limb(trunk,.32),leafAnchors=[];
+ gList.push(stem);
+ function ringPoint(branch,ring){
+  const vertices=branch.attributes.position,first=ring*7;
+  return V(0,0,0).fromBufferAttribute(vertices,first)
+   .lerp(V(0,0,0).fromBufferAttribute(vertices,first+3),.5);
+ }
+ for(let root=0;root<4;root++){const angle=root*Math.PI/2+type*.37,len=.48+.12*((root+type)%3);const x=Math.cos(angle)*len,z=Math.sin(angle)*len;gList.push(limb([V(x*.15,.20,z*.15),V(x*.52,.06,z*.52),V(x,-.04,z)],.13));}
+ for(let j=0;j<7;j++){
+  const a=j*2.399+type*.8,p=ringPoint(stem,4+j),y=p.y,r=1.6+Math.sin(j*3.1+type)*.52;
+  const m=V(Math.cos(a)*r*.52,y+.55,Math.sin(a)*r*.52),q=V(Math.cos(a)*r,y+1.35,Math.sin(a)*r);
+  const branch=limb([p,m,q],.14-j*.008);gList.push(branch);
+  for(let k=0;k<2;k++){
+   const d=a+(k-.5)*.95,t=ringPoint(branch,5+2*k);
+   const e=t.clone().add(V(Math.cos(d)*.8,.72+k*.12,Math.sin(d)*.8));
+   const twig=limb([t,t.clone().lerp(e,.5).add(V(0,-.12,0)),e],.045);
+   const u=ringPoint(twig,6),tip=limb([u,u.clone().add(V(Math.cos(d+.5)*.37,.38,Math.sin(d+.5)*.37))],.018);
+   gList.push(twig,tip);
+   for(const g of [twig,tip]){
+    const vertices=g.attributes.position;
+    for(let ring=1;ring<vertices.count/7;ring++)for(let side=0;side<6;side++)
+     leafAnchors.push(V(0,0,0).fromBufferAttribute(vertices,ring*7+side));
+   }
+  }
+ }
+ const pos=[],norm=[],uv=[];for(const gg of gList){const ng=gg.toNonIndexed();pos.push(...ng.attributes.position.array);norm.push(...ng.attributes.normal.array);uv.push(...ng.attributes.uv.array);gg.dispose();ng.dispose();}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeBoundingSphere();geo.userData.leafAnchors=leafAnchors;treeGeos.push(geo);}
 const forestTrunks=[];
 const entranceTrees=[
  {x:-4.15,z:15.65,rotation:.75,scale:.91},
