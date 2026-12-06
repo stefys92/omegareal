@@ -1,0 +1,4 @@
+V5 locale sperimentale. Avviare con BAT dopo aver chiuso il server precedente.
+Botola: avvicinarsi al tappeto, E per spostarlo, E per aprire, E per scendere. E vicino all'imbocco per risalire.
+Pozzo: E vicino al secchio, animazione singola. Non verificato in browser.
+Sotterraneo e mobili: prima implementazione da collaudare. Nessuna pubblicazione.

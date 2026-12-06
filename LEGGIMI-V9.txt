@@ -1,0 +1,6 @@
+OMEGAREAL V9 — revisione locale DevLAN
+Avvio: chiudere il server precedente, estrarre l'intero ZIP e avviare Avvia-OmegaReal.bat.
+Fiammiferi: nuova etichetta e zigrino ricavati dall'immagine fornita; immagine anche nello zaino. Aprire il cassetto della cucina e puntare la scatola per raccoglierla.
+Carrozza: sedili abbassati, pelle sul piano di seduta, damasco sui pannelli imbottiti e sul rivestimento interno. Tende con damasco fornito, UV complete.
+Pozzo: GLB senza texture incorporate e trasmissione; materiali DevLAN condivisi, 3000 triangoli e 6 tracce di animazione originali. 41 -> 18 mesh, da 9659408 a 261832 byte. Clic sul secchio, ciclo di 10 s non ripetuto automaticamente.
+Test locale Three.js 0.187: caricamento GLB, puntamento, movimento secchio e fine ciclo, apertura cassetto e raccolta fiammiferi riusciti. Il gioco usa Three.js 0.170; non eseguito collaudo grafico browser o Quest 3, FPS da misurare. Nessuna pubblicazione online. V8 originale invariata.

@@ -20,7 +20,8 @@
       "package.json",
       "assets/**/*",
       "musica/**/*",
-      "sfondi/**/*"
+      "sfondi/**/*",
+      "textures/**/*"
     ],
     "win": {
       "target": "portable"

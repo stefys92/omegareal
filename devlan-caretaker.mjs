@@ -1,78 +1,159 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {projectGroundMaterial} from './devlan-cemetery.mjs';
+import {makeFlameMaterial} from './devlan-flame.mjs';
+import {applyMaterialRelief} from './devlan-relief.mjs';
+import {loadCaretakerTexture,applyCaretakerSurface} from './devlan-caretaker-quality.mjs';
 // DevLAN: external woodland and two-storey caretaker house.
 export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
  const root=new T.Group(),outside=new T.Group(),house=new T.Group(),upper=new T.Group();scene.add(root);root.add(outside,house,upper);
  const state={lanterna:false,fiammiferi:false,tenaglie:false,straccio:false,innaffiatoio:false,lit:false,water:false,gate:false,drawer:false,coachOpen:false};
- const hx=40,hz=17,level=3.0;let seed=8871;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const hx=40,hz=17,level=3.0, stairX=1.48;let seed=8871;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const box=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,10),wheel=new T.TorusGeometry(1,.085,6,24),dummy=new T.Object3D();
- const mats=materials, colliders=[],trees=[],batches=new Map(),items={};
- function part(parent,geo,mat,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){const key=parent.uuid+geo.uuid+mat.uuid;let b=batches.get(key);if(!b){b={parent,geo,mat,matrices:[]};batches.set(key,b);}dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.matrices.push(dummy.matrix.clone());}
- function B(parent,mat,x,y,z,w,h,d,solid=false,floor=0){part(parent,box,mat,x,y,z,w,h,d);if(solid)colliders.push({x,z,w:w/2,d:d/2,floor});}
+ const staticBark=treeBark.clone();staticBark.onBeforeCompile=()=>{};
+ const mats=materials, colliders=[],trees=[],batches=new Map(),items={}, cellarSolids=[]; const playerRadius=.22;
+ // Metric UVs: preserve texel scale on each face instead of stretching a unit cube.
+ const metricCache=new Map(),metricGeometries=new WeakSet();
+ const tileSizes=new Map([[mats.wall,3.5],[mats.damp,3.5],[mats.floor,3.0],[mats.wood,1.15],[mats.stone,1.6],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.path,2.4],[mats.carriage,1.4],[mats.velvet,.85]]);
+ function metricBox(w,h,d,tile,x=0,y=0,z=0){const key=[w,h,d,tile,x,y,z].join('/');if(metricCache.has(key))return metricCache.get(key);const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,n=g.attributes.normal;for(let i=0;i<uv.count;i++){const a=Math.abs(n.getX(i)),b=Math.abs(n.getY(i));uv.setXY(i,((a>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getX(i)+x))/tile,((b>.5?g.attributes.position.getZ(i)+z:g.attributes.position.getY(i)+y))/tile);}metricCache.set(key,g);metricGeometries.add(g);return g;}
+ const anisotropy=mode==='pc'?8:4;
+ function fabric(color,roughness=.95){const m=new T.MeshStandardMaterial({color,roughness});return finish(m,'lino_trama_v8',.85,{bump:.002,relief:false});}
+ const curtainMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.98,side:T.DoubleSide});
+ const seatMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.72});
+ const rugMat=new T.MeshStandardMaterial({color:0xffffff,roughness:1});
+ const entranceMat=new T.MeshStandardMaterial({color:0xc2ad93,roughness:.84});
+ finish(curtainMat,'velluto_damasco_v9',1.0,{bump:.0015,relief:false});finish(seatMat,'sedile_pelle',.60,{bump:.002,relief:false});finish(rugMat,'tappeto_damasco_v10',2.02,{bump:.0015,relief:false});finish(entranceMat,'legno_porta_verticale',1.25,{bump:.009,strength:.014});finish(mats.roof,'tegole_v8',2.1,{bump:.018,strength:.022,variation:.12});
+ const linen=fabric(0xc9c0aa),pillow=fabric(0xe0d6bf),blankets=[fabric(0x68776c),fabric(0x79504b)];
+ const bedIron=new T.MeshStandardMaterial({color:0x302d29,metalness:.65,roughness:.65});
+ const ceramic=new T.MeshStandardMaterial({color:0xc2bdb0,roughness:.42});
+ const cabinetPaint=new T.MeshStandardMaterial({color:0x626e61,roughness:.87});
+ const wornTrim=new T.MeshStandardMaterial({color:0x473326,roughness:.92});
+
+ function finish(m,file,tile,profile={}){tileSizes.set(m,tile);loadCaretakerTexture(T,'textures/casa_custode/'+file+'.webp',t=>{m.map=t;m.normalMap=null;m.roughnessMap=null;m.aoMap=null;applyCaretakerSurface(T,m,profile);},anisotropy);return m;}
+ finish(cabinetPaint,'legno_vecchio',1.2);finish(wornTrim,'legno_vecchio',1.2);finish(bedIron,'metallo_arrugginito',.8);
+ const waterMat=new T.MeshStandardMaterial({color:0x526d69,roughness:.22,metalness:.05,transparent:true,opacity:.83,depthWrite:false});
+ const moving=[],movingTargets=[]; const ray=new T.Raycaster(),aimCenter=new T.Vector2();
+ function aimed(objects,max=3){const camera=rig.children.find(o=>o.isCamera);if(!camera)return null;camera.updateWorldMatrix(true,false);ray.setFromCamera(aimCenter,camera);ray.far=max;return ray.intersectObjects(objects,true)[0]||null;}
+ function panel(parent,mat,x,y,z,w,h,d,label,slide=false){const g=new T.Group();g.position.set(x-w/2,y,z);parent.add(g);const face=mesh(g,metricBox(w,h,d,tileSizes.get(mat)||1.2),mat,w/2,0,0);mesh(g,new T.BoxGeometry(.09,.045,.055),mats.iron,w-.13,0,d/2+.03);const a={g,x,y,z,w,h,d,label,slide,open:false};moving.push(a);movingTargets.push(g);return a;}
+ function lp(parent,mat,x,y,z,w,h,d,label,slide=false){return panel(parent,mat,hx+x,y,hz+z,w,h,d,label,slide);}
+ function cabinet(parent,x,y,z,w,h,d){const t=.045;for(const sign of [-1,1])local(parent,mats.wood,x+sign*(w-t)/2,y+h/2,z,t,h,d);for(const yy of [t/2,h/2,h-t/2])local(parent,mats.wood,x,y+yy,z,w-2*t,t,d);local(parent,mats.wood,x,y+h/2,z-d/2+t/2,w,h,t);colliders.push({x:hx+x,z:hz+z,w:w/2,d:d/2,floor:y});for(const sign of [-1,1])lp(parent,mats.wood,x,y+h*(sign<0?.25:.75),z+d/2+.025,w-.035,h/2-.025,.045,"anta mobile");}
+ function part(parent,geo,mat,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){if(geo===box&&tileSizes.has(mat)){geo=metricBox(sx,sy,sz,tileSizes.get(mat));sx=sy=sz=1;}const forestDetail=geo===leafGeo||treeGeos.includes(geo);const cell=parent===outside&&forestDetail?`${Math.floor(x/14)},${Math.floor(z/14)}`:parent.name==='DevLAN-cellar'?`${Math.floor(x/8)},${Math.floor(z/8)}`:'';const key=parent.uuid+geo.uuid+mat.uuid+cell;let b=batches.get(key);if(!b){b={parent,geo,mat,cell,matrices:[]};batches.set(key,b);}dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.matrices.push(dummy.matrix.clone());}
+ function B(parent,mat,x,y,z,w,h,d,solid=false,floor=0){if(tileSizes.has(mat))part(parent,metricBox(w,h,d,tileSizes.get(mat),Math.round((x-hx)*100)/100,Math.round(y*100)/100,Math.round((z-hz)*100)/100),mat,x,y,z,1,1,1);else part(parent,box,mat,x,y,z,w,h,d);if(solid)colliders.push({x,z,w:w/2,d:d/2,floor});}
  function local(parent,mat,x,y,z,w,h,d,solid=false,floor=0){B(parent,mat,hx+x,y,hz+z,w,h,d,solid,floor);}
- function wall(parent,x,z,w,d,y=0){local(parent,mats.wall,x,y+1.5,z,w,3,d,true,y);}
+ function wall(parent,x,z,w,d,y=0){local(parent,Math.abs(x)===2.65?mats.damp:mats.wall,x,y+1.5,z,w,3,d,true,y);}
  function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
  // A continuous path around the enclosure and an external woodland floor.
  B(outside,mats.ground,54,-.18,13,8,.32,64);B(outside,mats.path,19,.012,33,40,.035,2.1);B(outside,mats.path,39,.012,29,2.1,.035,10);
  B(outside,mats.path,35,.005,24,12,.035,2.2);B(outside,mats.path,40,.009,21,2.1,.035,8);
+ projectGroundMaterial(mats.path,2.4);
+ applyMaterialRelief(mats.path,{strength:.035,chunks:T.ShaderChunk});
  const foliage=new T.MeshStandardMaterial({map:leafMap,color:0x526d3b,side:T.DoubleSide,roughness:.94});
- foliage.onBeforeCompile=s=>{s.uniforms.treeClock=treeClock;s.vertexShader='uniform float treeClock;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=.10*sin(treeClock*2.0+position.y*4.0);');};
+ foliage.onBeforeCompile=s=>{s.uniforms.treeClock=treeClock;s.vertexShader='uniform float treeClock;\n'+s.vertexShader;s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.x+=.045*sin(treeClock*2.0+position.y*4.0)*position.y;');};
+ const twigMat=staticBark.clone();twigMat.onBeforeCompile=shader=>{shader.uniforms.treeClock=treeClock;shader.vertexShader="uniform float treeClock;\n"+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n transformed.x += .09 * pow(position.y+.5,2.0)*sin(treeClock*1.5+instanceMatrix[3].x); ");};twigMat.customProgramCacheKey=()=>"devlan-twig-v6";
  const distant=new T.ConeGeometry(1,1,7),trunk=new T.CylinderGeometry(.65,1,1,7);
  const count=mode==='pc'?95:58;
- for(let i=0;i<count;i++){const x=31+rand()*23,z=-20+rand()*61;if(Math.abs(x-34)<3.6&&Math.abs(z-25.7)<3.2||Math.abs(x-hx)<6&&Math.abs(z-hz)<6||Math.abs(z-24)<2.1&&x<43||Math.abs(x-40)<2&&z>21||Math.abs(z-33)<2)continue;const k=.75+rand()*.65,green=i%3!==0;trees.push({x,z,r:.45*k});const close=z>5&&z<32&&x<49;part(outside,close?treeGeos[i%treeGeos.length]:trunk,treeBark,x,close?0:3*k,z,close?k:.28*k,close?k:6*k,close?k:.28*k,0,rand()*6.28);
- if(green){if(!close){part(outside,distant,foliage,x,5*k,z,1.9*k,4*k,1.9*k);continue;}for(let j=0;j<(mode==='pc'?95:58);j++){const a=j*2.399,r=(.5+rand()*1.8)*k;part(outside,leafGeo,foliage,x+Math.cos(a)*r,(4.1+rand()*2.9)*k,z+Math.sin(a)*r,.65*k,.65*k,.65*k,rand()*3,rand()*6.28,rand()*3);}}}
+ for(let i=0;i<count;i++){const x=31+rand()*23,z=-20+rand()*61;if(Math.hypot(x-40,z-9)<3||Math.abs(x-34)<3.6&&Math.abs(z-25.7)<3.2||Math.abs(x-hx)<8&&Math.abs(z-hz)<6||Math.abs(z-24)<2.1&&x<43||Math.abs(x-40)<2&&z>21||Math.abs(z-33)<2)continue;const k=.75+rand()*.65,green=i%3!==0;trees.push({x,z,r:.45*k});const close=z>5&&z<32&&x<49;part(outside,close?treeGeos[i%treeGeos.length]:trunk,staticBark,x,close?0:3*k,z,close?k:.28*k,close?k:6*k,close?k:.28*k,0,rand()*6.28);
+ if(green){if(close){for(let j=0;j<12;j++){const a=j*2.399;part(outside,trunk,twigMat,x+Math.cos(a)*.65*k,(4.1+j*.16)*k,z+Math.sin(a)*.65*k,.025*k,1.4*k,.025*k,Math.sin(a)*.9,0,Math.cos(a)*.9);}}if(!close){part(outside,distant,foliage,x,5*k,z,1.9*k,4*k,1.9*k);continue;}for(let j=0;j<(mode==='pc'?420:220);j++){const a=j*2.399,r=(.5+rand()*1.8)*k;part(outside,leafGeo,foliage,x+Math.cos(a)*r,(4.1+rand()*2.9)*k,z+Math.sin(a)*r,.16*k,.21*k,.16*k,rand()*3,rand()*6.28,rand()*3);}}}
  // Ground and first floor: door openings, hall, kitchen and bathroom.
- local(house,mats.floor,0,.03,0,10,.12,8);
- for(const y of [0,level]){const p=y?upper:house;wall(p,-5,0,.22,8,y);wall(p,5,0,.22,8,y);wall(p,0,-4,10,.22,y);if(y){for(const x of [-3.1,3.1]){local(p,mats.wall,x,y+.55,4,1.55,1.10,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-4.45,1.10],[0,4.65],[4.45,1.10]])wall(p,x,4,w,.22,y);}else{wall(p,-3,4,4,.22,y);wall(p,3,4,4,.22,y);}}
+ local(house,mats.floor,-4.1,.03,0,5.8,.12,8);local(house,mats.floor,3.9,.03,0,6.2,.12,8);local(house,mats.floor,-.2,.03,2.25,2,.12,3.5);local(house,mats.floor,-.2,.03,-3.5,2,.12,1);
+ for(const y of [0,level]){const p=y?upper:house;wall(p,-7,0,.22,8,y);wall(p,7,0,.22,8,y);wall(p,0,-4,14,.22,y);if(y){for(const x of [-4.9,4.9]){local(p,mats.wall,x,y+.55,4,1.55,1.10,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-6.3375,1.325],[0,8.25],[6.3375,1.325]])wall(p,x,4,w,.22,y);}else{for(const x of [-4.9,4.9]){local(p,mats.wall,x,y+.50,4,1.55,1,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-6.3375,1.325],[-2.5625,3.125],[2.5625,3.125],[6.3375,1.325]])wall(p,x,4,w,.22,y);}}
  // Lower partitions with doors at z=0.8.
- for(const x of [-1.6,1.6]){wall(house,x,-2.05,.16,3.9);wall(house,x,3.65,.16,.7);}
+ wall(house,-2.65,-2.05,.16,3.9);wall(house,-2.65,3.65,.16,.7);wall(house,2.65,-.65,.16,6.7);
  // Central freestanding staircase: 16 risers, clear landing, continuous U-shaped hall.
- local(upper,mats.floor,-3.05,level-.09,0,3.9,.18,8);
- local(upper,mats.floor,3.05,level-.09,0,3.9,.18,8);
- local(upper,mats.floor,0,level-.09,-2.85,2.2,.18,2.3);
- local(upper,mats.floor,0,level-.09,3.7,2.2,.18,.6);
+ local(upper,mats.floor,-3.31,level-.09,0,7.38,.18,8);
+ local(upper,mats.floor,4.79,level-.09,0,4.42,.18,8);
+ local(upper,mats.floor,stairX,level-.09,-2.925,2.2,.18,2.15);
+ local(upper,mats.floor,stairX,level-.09,3.325,2.2,.18,1.35);
  // Bedroom doors open directly from the wide rear landing.
- for(const x of [-1.6,1.6]){wall(upper,x,.9,.18,5.9,level);wall(upper,x,-3.85,.18,.3,level);local(upper,mats.wall,x,level+2.65,-2.9,.18,.7,1.65);}
- const stairStart=3.25,stairEnd=-1.85,stepDepth=(stairStart-stairEnd)/16;
- for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,0,y/2,z,1.8,y,stepDepth+.008);for(const d of [-1,1])local(house,mats.wood,d*.84,y+.43,z,.065,.86,.065);}
- for(const d of [-1,1]){part(house,box,mats.wood,hx+d*.84,2.40,hz+.7,.11,.11,Math.hypot(5.1,3),-.532,0,0);for(let z=-1.65;z<3.35;z+=.45)local(upper,mats.wood,d*1.04,level+.45,z,.07,.9,.07);local(upper,mats.wood,d*1.04,level+.94,.85,.10,.10,5.15);}
- local(upper,mats.wood,0,level+3.05,0,10,.16,8);
- for(let z=-3.5;z<4;z+=1.1)local(upper,mats.wood,0,level+2.86,z,9.7,.20,.14);
+ for(const x of [-2.65,2.65]){wall(upper,x,.9,.18,5.9,level);wall(upper,x,-3.85,.18,.3,level);local(upper,mats.wall,x,level+2.65,-2.9,.18,.7,1.65);}
+ const stairStart=2.65,stairEnd=-1.85,stepDepth=(stairStart-stairEnd)/16;
+ for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y-.085,z,1.8,.17,stepDepth+.008);}
+ for(const d of [-1,1]){part(house,box,mats.wood,hx+stairX+d*.84,2.44,hz+.4,.085,.085,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);for(let z=-1.65;z<2.66;z+=.45)local(upper,mats.wood,stairX+d*1.04,level+.45,z,.07,.9,.07);local(upper,mats.wood,stairX+d*1.04,level+.94,.40,.10,.10,4.5);}
+ local(upper,mats.wood,stairX,level+.94,2.70,2.08,.10,.10);
+ local(upper,mats.wood,0,level+3.05,0,14,.16,8);
+ for(let z=-3.5;z<4;z+=1.1)local(upper,mats.wood,0,level+2.86,z,13.7,.20,.14);
  // Pitched roof, eaves, chimney and shutter frames.
- for(const side of [-1,1])part(house,box,mats.roof,hx+side*2.7,7.05,hz,5.9,.18,8.8,0,0,-side*.37);
+ for(const side of [-1,1])part(house,box,mats.roof,hx+side*3.7,7.44,hz,8.0,.18,8.8,0,0,-side*.37);
  local(house,mats.stone,2,7.25,-2,.75,2,.75);
- for(const y of [1.65,4.65])for(const x of [-3.1,3.1]){const q=y>3?upper:house;for(const dx of [-.72,.72])local(q,mats.wood,x+dx,y,4.03,.12,1.40,.20);for(const dy of [-.64,.64])local(q,mats.wood,x,y+dy,4.03,1.55,.12,.20);local(q,mats.wood,x,y,4.03,.055,1.22,.10);local(q,mats.wood,x,y,4.03,1.32,.055,.10);local(q,mats.glass,x,y,4.03,1.34,1.18,.025);local(q,mats.wood,x,y-.71,4.08,1.7,.12,.36);}
+ for(const y of [1.65,4.65])for(const x of [-4.9,4.9]){const q=y>3?upper:house;for(const dx of [-.72,.72])local(q,mats.wood,x+dx,y,4.03,.12,1.40,.20);for(const dy of [-.64,.64])local(q,mats.wood,x,y+dy,4.03,1.55,.12,.20);local(q,mats.wood,x,y,4.03,.055,1.22,.30);local(q,mats.wood,x,y,4.03,1.32,.055,.10);local(q,mats.glass,x,y,4.03,1.34,1.18,.025);local(q,mats.wood,x,y-.71,4.08,1.7,.12,.36);}
  local(house,mats.wood,0,2.75,4.75,3.5,.15,1.65);for(const x of [-1.55,1.55])local(house,mats.wood,x,1.3,5.35,.17,2.6,.17,true);
  local(house,mats.wood,-1.25,.55,4.65,.65,1.1,.65,true);
  // Furniture: kitchen left, downstairs bathroom right, bedrooms upstairs.
- local(house,mats.wood,-3.65,.46,-2.9,2.1,.92,.75,true);
- local(house,mats.stone,-3.65,.97,-2.9,2.15,.12,.8);local(house,mats.iron,-3.65,1.035,-2.9,.70,.025,.46);for(const d of [-1,1]){local(house,mats.iron,-3.65+d*.37,1.08,-2.9,.065,.13,.55);local(house,mats.iron,-3.65,1.08,-2.9+d*.26,.78,.13,.05);}local(house,mats.iron,-3.65,1.38,-3.07,.06,.06,.28);
- part(house,cyl,mats.iron,hx-3.65,1.22,hz-3.18,.035,.35,.035);
- local(house,mats.wood,-3.5,.40,1.9,1.25,.8,.8,true);
- local(house,mats.stone,2.7,.35,-2.8,1.15,.7,1.7,true);local(house,mats.iron,2.7,.69,-2.8,.85,.025,1.38);for(const d of [-1,1]){local(house,mats.stone,2.7+d*.5,.79,-2.8,.14,.23,1.7);local(house,mats.stone,2.7,.79,-2.8+d*.78,1.1,.23,.14);}
- local(house,mats.stone,2.65,.45,.0,.55,.9,.55,true);
+ // Cabinet shell: actual empty drawer bay, solid collision footprint.
+ colliders.push({x:hx-5.45,z:hz-2.9,w:1.05,d:.375,floor:0});
+ for(const dx of [-1.025,1.025,-.36,.36])local(house,cabinetPaint,-5.45+dx,.46,-2.9,.05,.92,.75);
+ local(house,cabinetPaint,-5.45,.05,-2.9,2.1,.10,.75);local(house,cabinetPaint,-5.45,.46,-3.25,2.1,.92,.05);
+ local(house,cabinetPaint,-5.45,.57,-2.9,.72,.045,.70);for(const dx of [-.325,.325])local(house,mats.iron,-5.45+dx,.65,-2.9,.025,.035,.68);
+ for(const dx of [-.70,.70])lp(house,cabinetPaint,-5.45+dx,.46,-2.49,.62,.82,.045,"anta cucina");
+ lp(house,cabinetPaint,-5.45,.30,-2.515,.66,.48,.045,"anta inferiore");
+ local(house,mats.stone,-5.45,.97,-2.9,2.15,.12,.8);local(house,mats.iron,-5.45,1.035,-2.9,.70,.025,.46);for(const d of [-1,1]){local(house,mats.iron,-5.45+d*.37,1.08,-2.9,.065,.13,.55);local(house,mats.iron,-5.45,1.08,-2.9+d*.26,.78,.13,.05);}local(house,mats.iron,-5.45,1.38,-3.07,.06,.06,.28);
+ part(house,cyl,mats.iron,hx-5.45,1.22,hz-3.18,.035,.35,.035);
+ cabinet(house,-5.3,0,1.9,1.25,.8,.8);
+ local(house,ceramic,4.5,.27,-2.8,1.15,.54,1.7,true);local(house,waterMat,4.5,.705,-2.8,.85,.025,1.38);for(const d of [-1,1]){local(house,ceramic,4.5+d*.5,.79,-2.8,.14,.23,1.7);local(house,ceramic,4.5,.79,-2.8+d*.78,1.1,.23,.14);}
+ local(house,ceramic,4.45,.45,.0,.55,.9,.55,true);
  // Abandoned interior: framed doors, skirting, beams, worn furniture and clutter.
- for(const y of [0,level]){const q=y?upper:house;for(const x of [-4.78,4.78])local(q,mats.wood,x,y+.17,0,.12,.28,7.6);local(q,mats.wood,0,y+.17,-3.78,9.5,.28,.12);for(const x of [-1.6,1.6]){for(const z of (y?[-3.65,-2.15]:[.63,2.25]))local(q,mats.wood,x,y+1.12,z,.24,2.24,.11);local(q,mats.wood,x,y+2.25,y?-2.9:1.44,.24,.14,y?1.65:1.7);}}
- for(let z=-3;z<=3;z+=1.5)local(house,mats.wood,-2.5,2.82,z,4.8,.18,.17);
+ for(const y of [0,level]){const q=y?upper:house;for(const x of [-6.78,6.78])local(q,mats.wood,x,y+.17,0,.12,.28,7.6);local(q,mats.wood,0,y+.17,-3.78,13.5,.28,.12);for(const x of [-2.65,2.65]){if(!y&&x>0){for(const z of [2.72,3.92])local(q,mats.wood,x,1.12,z,.24,2.24,.11);local(q,mats.wood,x,2.25,3.32,.24,.14,1.3);continue;}for(const z of (y?[-3.65,-2.15]:[.63,2.25]))local(q,mats.wood,x,y+1.12,z,.24,2.24,.11);local(q,mats.wood,x,y+2.25,y?-2.9:1.44,.24,.14,y?1.65:1.7);}}
+ for(let z=-3;z<=3;z+=1.5)local(house,mats.wood,-5.02,2.82,z,3.05,.18,.17);
  // Kitchen table and chairs, cupboards, shelves, old dishes, pots and jars.
- local(house,mats.wood,-3.85,.84,-.35,1.15,.13,.85,true);
- for(const dx of [-.54,.54])for(const dz of [-.35,.35])local(house,mats.wood,-3.85+dx*.85,.41,-.35+dz,.10,.82,.10);
- for(const z of [-1.0,1.0]){local(house,mats.wood,-3.65,.46,z,.48,.12,.47);local(house,mats.wood,-3.65,.83,z+(z<0?-.2:.2),.48,.68,.09);for(const dx of [-.17,.17])for(const dz of [-.17,.17])local(house,mats.wood,-3.65+dx,.22,z+dz,.055,.44,.055);}
- for(const y of [1.65,2.15]){local(house,mats.wood,-4.65,y,-2.25,.48,.10,2.2);for(let i=0;i<5;i++)part(house,cyl,i%2?mats.iron:mats.stone,hx-4.65,y+.17,hz-3.1+i*.36,.11,.25,.11);}
- for(let i=0;i<3;i++)part(house,cyl,mats.stone,hx-3.65+i*.23,.94,hz+.05,.16,.035,.16);
- local(house,mats.wood,-3.65,1.43,-3.52,2.15,.85,.35);for(let i=0;i<3;i++){local(house,mats.wood,-4.34+i*.69,1.43,-3.32,.62,.76,.045);local(house,mats.iron,-4.1+i*.69,1.43,-3.28,.045,.13,.045);}
+ local(house,mats.wood,-5.65,.84,-.35,1.15,.13,.85,true);
+ for(const dx of [-.54,.54])for(const dz of [-.35,.35])local(house,mats.wood,-5.65+dx*.85,.41,-.35+dz,.10,.82,.10);
+ for(const z of [-1.0,1.0]){colliders.push({x:hx-5.45,z:hz+z,w:.24,d:.24,floor:0});local(house,mats.wood,-5.45,.46,z,.48,.12,.47);local(house,mats.wood,-5.45,.83,z+(z<0?-.2:.2),.48,.68,.09);for(const dx of [-.17,.17])for(const dz of [-.17,.17])local(house,mats.wood,-5.45+dx,.22,z+dz,.055,.44,.055);}
+ for(const y of [1.65,2.15]){local(house,mats.wood,-6.45,y,-2.25,.48,.10,2.2);for(let i=0;i<5;i++)part(house,cyl,i%2?mats.iron:mats.stone,hx-6.45,y+.17,hz-3.1+i*.36,.11,.25,.11);}
+ for(let i=0;i<3;i++)part(house,cyl,mats.stone,hx-5.45+i*.23,.94,hz+.05,.16,.035,.16);
+ for(const y of [1.03,1.83])local(house,cabinetPaint,-5.45,y,-3.52,2.15,.05,.35);for(const x of [-6.5,-4.4])local(house,cabinetPaint,x,1.43,-3.52,.05,.85,.35);local(house,cabinetPaint,-5.45,1.43,-3.68,2.15,.85,.04);for(let i=0;i<3;i++){lp(house,cabinetPaint,-6.14+i*.69,1.43,-3.29,.62,.76,.045,"pensile");}
  // Entry coat rack and crooked pictures, dusty rug and boxes.
- local(house,mats.cloth,0,.108,2.4,1.45,.025,1.6);local(house,mats.wood,.95,1.45,3.7,.32,1.8,.12);for(let i=0;i<3;i++)local(house,mats.iron,.95,1.75+i*.25,3.61,.12,.06,.16);
+ local(house,mats.wood,-1.7,1.45,3.7,.32,1.8,.12);for(let i=0;i<3;i++)local(house,mats.iron,-1.7,1.75+i*.25,3.61,.12,.06,.16);
  local(house,mats.wood,-.85,1.7,-3.74,.65,.82,.08);local(house,mats.cloth,-.85,1.7,-3.68,.54,.70,.025);
  // Bathroom: enamel tub, plumbing, towel rail and broken mirror.
- local(house,mats.iron,2.72,.80,-3.4,.055,.60,.055);local(house,mats.iron,2.72,1.06,-3.23,.055,.055,.33);local(house,mats.wood,2.7,1.85,-3.72,.72,.95,.10);local(house,mats.glass,2.7,1.85,-3.65,.60,.82,.025);local(house,mats.cloth,2.05,1.2,-1.1,.20,.63,.40);
+ local(house,mats.iron,4.52,.80,-3.4,.055,.60,.055);local(house,mats.iron,4.52,1.06,-3.23,.055,.055,.33);local(house,mats.wood,4.5,1.85,-3.72,.72,.95,.10);local(house,mats.glass,4.5,1.85,-3.65,.60,.82,.025);local(house,mats.cloth,3.85,1.2,-1.1,.20,.63,.40);
  // Bedroom desks, bedside lamps (off), headboards and wardrobes.
- for(const x of [-3.45,3.45]){local(upper,mats.wood,x,level+1.05,-1.75,1.55,1.2,.15);local(upper,mats.wood,x+(x<0?-.75:.75),level+.42,-1.7,.45,.84,.45,true,level);part(upper,cyl,mats.iron,hx+x+(x<0?-.75:.75),level+.98,hz-1.7,.04,.26,.04);part(upper,cyl,mats.cloth,hx+x+(x<0?-.75:.75),level+1.17,hz-1.7,.18,.22,.18);local(upper,mats.wood,x,level+1.14,3.46,1.4,2.28,.65,true,level);for(const dx of [-.32,.32])local(upper,mats.iron,x+dx,level+1.15,3.10,.055,.17,.055);local(upper,mats.cloth,x,level+.026,.15,1.3,.028,1.75);}
+ for(const x of [-5.25,5.25]){for(let j=0;j<7;j++)local(upper,bedIron,x-.6+j*.2,level+.83,-1.65,.025,.66,.025);local(upper,bedIron,x,level+1.16,-1.65,1.38,.045,.045);cabinet(upper,x+(x<0?-.75:.75),level,-1.7,.45,.84,.45);part(upper,cyl,mats.iron,hx+x+(x<0?-.75:.75),level+.98,hz-1.7,.04,.26,.04);part(upper,cyl,mats.cloth,hx+x+(x<0?-.75:.75),level+1.17,hz-1.7,.18,.22,.18);for(const dx of [-.675,.675])local(upper,mats.wood,x+dx,level+1.14,-3.46,.05,2.28,.65);for(const y of [.05,1.15,2.25])local(upper,mats.wood,x,level+y,-3.46,1.4,.05,.65);local(upper,mats.wood,x,level+1.14,-3.76,1.4,2.28,.05);colliders.push({x:hx+x,z:hz-3.46,w:.7,d:.325,floor:level});local(upper,mats.cloth,x,level+.026,.15,1.3,.028,1.75);}
  // Wall damp patches and scattered litter, batched and non-colliding.
  for(let i=0;i<16;i++){const x=-4.5+rand()*8.8,z=-3.4+rand()*6.8;part(house,box,mats.rag,hx+x,.106,hz+z,.10+rand()*.16,.015,.15,0,rand()*6.28);}
- for(const x of [-3.45,3.45]){local(upper,mats.wood,x,level+.35,-.65,1.45,.7,2.1,true,level);local(upper,mats.cloth,x,level+.78,-.65,1.4,.23,1.95);local(upper,mats.cloth,x,level+.94,-1.32,1.15,.16,.50);local(upper,mats.wood,x,level+.62,1.8,1.35,1.24,.6,true,level);}
+ for(const x of [-5.25,5.25]){const blanket=blankets[x<0?0:1];
+ // Open iron frame, mattress, sheet and separate blanket. Preserve original collision footprint.
+ colliders.push({x:hx+x,z:hz-.65,w:.725,d:1.05,floor:level});
+ for(const dx of [-.68,.68])local(upper,bedIron,x+dx,level+.48,-.65,.065,.12,2.1);
+ for(const z of [-1.65,.35])local(upper,bedIron,x,level+.48,z,1.42,.12,.065);
+ local(upper,linen,x,level+.64,-.65,1.38,.22,1.98);
+ local(upper,blanket,x,level+.78,-.31,1.40,.065,1.28);
+ for(const dx of [-.69,.69])local(upper,blanket,x+dx,level+.65,-.31,.045,.27,1.28);
+ cabinet(upper,x,level,1.8,1.35,1.24,.6);
+ }
+ // Local architectural detail pass: shared geometries and instanced materials.
+ const enamel=new T.MeshStandardMaterial({color:0xb7b2a1,roughness:.48,metalness:.08});
+ const darkMetal=new T.MeshStandardMaterial({color:0x34312d,roughness:.65,metalness:.65});
+ const brass=new T.MeshStandardMaterial({color:0x82683c,roughness:.55,metalness:.7});
+ const soft=new T.SphereGeometry(1,16,10),baluster=new T.LatheGeometry([[0,0],[.09,0],[.09,.08],[.045,.14],[.065,.30],[.09,.42],[.045,.58],[.07,.75],[.07,.86],[0,.86]].map(([a,b])=>new T.Vector2(a,b)),12);
+ const L=(q,g,m,x,y,z,a,b,c,rx=0,ry=0,rz=0)=>part(q,g,m,hx+x,y,hz+z,a,b,c,rx,ry,rz);
+ // Stone plinth and framed exterior corners, clear of the doorway.
+ for(const x of [-7.06,7.06]){local(house,mats.stone,x,.27,0,.16,.54,8.1);for(const z of [-3.88,3.88])local(house,mats.wood,x,3,z,.18,6,.22);}
+ local(house,mats.stone,0,.27,-4.08,14.2,.54,.16);
+ for(const x of [-4,4])local(house,mats.stone,x,.27,4.08,6,.54,.16);
+ // Roof courses and gable infill; no new light sources.
+ for(const side of [-1,1]){for(let i=0;i<12;i++){const x=side*(i+.5)*7/12;const top=7.44+(3.7-Math.abs(x))*Math.tan(.37)-.10;for(const z of [-4,4])local(house,mats.wood,x,(6+top)/2,z,7/12+.006,top-6,.16);}}
+ for(const y of [1.65,4.65])for(const x of [-4.9,4.9]){const q=y>3?upper:house;for(const side of [-1,1]){local(q,mats.wood,x+side*.88,y,4.16,.22,1.45,.09);for(let j=0;j<7;j++)local(q,mats.wood,x+side*.88,y-.58+j*.19,4.22,.24,.055,.05);}local(q,mats.stone,x,y-.75,4.10,1.8,.11,.32);}
+ // Turned stair spindles and tread nosings.
+ for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.018,z+stepDepth*.43,1.8,.035,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
+ // Kitchen: raised cabinet panels, handles, crockery and cookware.
+ for(let i=0;i<3;i++){const x=-6.14+i*.69;}
+ for(let i=0;i<3;i++){const x=-5.45+i*.23;L(house,wheel,enamel,x,.96,.05,.14,.14,.14,Math.PI/2);}
+ L(house,cyl,darkMetal,-5.83,.99,-.48,.16,.20,.16);L(house,wheel,darkMetal,-5.83,1.08,-.48,.16,.16,.16,Math.PI/2);local(house,darkMetal,-5.57,1.06,-.48,.25,.035,.045);
+ // Bathroom: rounded enamel rim, claw feet and exposed pipework.
+ for(const d of [-1,1]){L(house,soft,enamel,4.5+d*.5,.90,-2.8,.085,.075,.79);L(house,soft,enamel,4.5,.90,-2.8+d*.78,.53,.075,.085);for(const z of [-3.4,-2.2])L(house,soft,darkMetal,4.5+d*.42,.10,z,.10,.10,.12);}
+ L(house,cyl,brass,4.52,1.10,-3.23,.035,.12,.035);L(house,wheel,brass,4.52,1.13,-3.23,.08,.08,.08,Math.PI/2);
+ // Bedrooms: rounded pillows, bedposts, wardrobe moulding and hardware.
+ for(const x of [-5.25,5.25]){L(upper,soft,pillow,x,level+.83,-1.32,.56,.095,.25);for(const dx of [-.67,.67])for(const z of [-1.65,.35]){L(upper,cyl,darkMetal,x+dx,level+.52,z,.035,1.04,.035);L(upper,soft,brass,x+dx,level+1.06,z,.065,.065,.065);}for(const dx of [-.34,.34]){lp(upper,mats.wood,x+dx,level+1.15,-3.095,.65,2.12,.055,"armadio");}}
+ // Interior finish: shallow wall-mounted details and folded curtains, away from doors.
+ for(const x of [-4.9,4.9])for(const y of [0,level]){const q=y?upper:house;const fabricMat=curtainMat;for(const d of [-1,1])mesh(q,new T.BoxGeometry(.49,1.46,.035),fabricMat,hx+x+d*.70,y+1.67,hz+3.79);local(q,bedIron,x,y+2.45,3.76,1.85,.035,.035);}
+ for(const x of [-5.25,5.25]){for(const z of [1.50,2.10])local(upper,wornTrim,x,level+.66,z,1.25,.06,.035);for(const y of [.42,.78]){local(upper,wornTrim,x,level+y,2.115,1.18,.30,.035);L(upper,wheel,brass,x,level+y,2.15,.055,.055,.055);}}
+
+ local(house,ceramic,4.45,.92,0,.68,.13,.55);local(house,brass,4.45,1.05,-.18,.04,.18,.04);
  // Enclosed Victorian carriage with side doorway, step and interior bench.
  const cx=34,cz=25.7;
  const carriage=new T.Group();outside.add(carriage);
- const leather=mats.velvet, trim=mats.iron;
+ const trim=mats.iron;
+ const coachFabric=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.96}),'velluto_damasco_v9',1.0,{bump:.0015,relief:false});
  B(carriage,mats.carriage,cx,.98,cz,3.2,.28,1.8);
  B(carriage,mats.carriage,cx,1.45,cz-.84,3.2,.66,.14);
  B(carriage,mats.carriage,cx-1.53,1.83,cz,.14,1.72,1.8);
@@ -83,15 +164,16 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  for(const d of [-1,1]){B(carriage,mats.wood,cx+d*1.49,2.05,cz-.84,.12,1.65,.16);B(carriage,mats.wood,cx+d*1.49,2.05,cz+.84,.12,1.65,.16);B(carriage,mats.wood,cx+d*.78,2.05,cz+.84,.10,1.65,.16);}
  B(carriage,mats.glass,cx,2.13,cz-.84,2.9,.80,.035);
  for(const d of [-1,1])B(carriage,mats.glass,cx+d*1.15,2.13,cz+.84,.62,.80,.035);
- B(carriage,mats.velvet,cx,1.32,cz-.43,2.6,.24,.65);B(carriage,mats.velvet,cx,1.74,cz-.72,2.6,.75,.22);
- for(let i=0;i<7;i++)B(carriage,leather,cx-1.1+i*.36,1.74,cz-.58,.32,.66,.07);
+ B(carriage,seatMat,cx,1.20,cz-.43,2.6,.14,.65);B(carriage,seatMat,cx,1.38,cz-.72,2.6,.24,.22);
+ B(carriage,coachFabric,cx,1.48,cz-.755,2.85,.54,.035);
+ for(let i=0;i<7;i++)mesh(carriage,new T.BoxGeometry(.32,.20,.07),coachFabric,cx-1.1+i*.36,1.38,cz-.58);
  B(carriage,mats.iron,cx,.42,cz+1.17,1.35,.12,.43);
  B(carriage,mats.wood,cx,.73,cz+1.04,1.35,.12,.35);
  for(const d of [-1,1]){B(carriage,trim,cx+d*.55,.60,cz+1.07,.05,.48,.06);}
  for(const dx of [-1,1])for(const dz of [-1.03,1.03]){part(carriage,wheel,trim,cx+dx*1.15,.66,cz+dz,.66,.66,.66);part(carriage,cyl,trim,cx+dx*1.15,.66,cz+dz,.12,.23,.12,Math.PI/2);for(let i=0;i<10;i++)part(carriage,box,mats.wood,cx+dx*1.15,.66,cz+dz,.055,1.22,.055,0,0,i*Math.PI/5);}
  // A real hinged carriage door, with glass and handle.
  const coachDoor=new T.Group();coachDoor.position.set(cx-.75,1.13,cz+.92);outside.add(coachDoor);
- function doorPart(mat,x,y,z,w,h,d){return mesh(coachDoor,box,mat,x,y,z,w,h,d);}
+ function doorPart(mat,x,y,z,w,h,d){return tileSizes.has(mat)?mesh(coachDoor,metricBox(w,h,d,tileSizes.get(mat),x,y,z),mat,x,y,z):mesh(coachDoor,box,mat,x,y,z,w,h,d);}
  doorPart(mats.carriage,.75,.35,0,1.48,.70,.11);doorPart(mats.glass,.75,1.07,0,1.26,.66,.035);
  for(const x of [.06,1.44])doorPart(mats.wood,x,.94,0,.12,1.52,.12);doorPart(mats.wood,.75,1.43,0,1.5,.12,.12);doorPart(trim,1.24,.65,.085,.16,.06,.10);
  // Interactive 3D props (not billboards).
@@ -100,8 +182,8 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  // Lantern is a fully three-dimensional candle lantern with open cage and clear glass.
  const lanternGlass=new T.MeshPhysicalMaterial({color:0xb8c1be,transparent:true,opacity:.14,roughness:.16,metalness:0,depthWrite:false,side:T.DoubleSide});
  const candleWax=new T.MeshStandardMaterial({color:0xe4cfa1,roughness:.83});
- const flameMat=new T.MeshBasicMaterial({color:0xffae35,transparent:true,opacity:.94});
- const flameCore=new T.MeshBasicMaterial({color:0xfff2c0});
+ const flameClock={value:0};const flameMat=makeFlameMaterial(T,flameClock,.118);
+ const flameCore=makeFlameMaterial(T,flameClock,.060,true);
  const flames=[];
  const lathe=(pts)=>new T.LatheGeometry(pts.map(([x,y])=>new T.Vector2(x,y)),24);
  const lanternBase=lathe([[0,0],[.15,0],[.18,.025],[.18,.06],[.15,.09],[.12,.12],[0,.12]]);
@@ -112,52 +194,145 @@ export function createCaretaker({T,scene,rig,mode,treeGeos,treeBark,leafMap,leaf
  for(const d of [-1,1]){p(g,box,mats.iron,0,.025,d*.128,.012,.39,.012,0,.58);p(g,box,mats.iron,0,.025,d*.128,.012,.39,.012,0,-.58);}
  p(g,new T.TorusGeometry(.105,.012,8,24,Math.PI),mats.iron,0,.33,0,1,1,1);
  p(g,cyl,candleWax,0,-.045,0,.044,.18,.044);p(g,cyl,mats.iron,0,.052,0,.005,.024,.005);
- const flame=p(g,new T.SphereGeometry(1,12,10),flameMat,0,.10,0,.022,.059,.022);const core=p(g,new T.SphereGeometry(1,10,8),flameCore,0,.084,0,.010,.030,.010);flame.visible=core.visible=false;flames.push({g,flame,core});}
+ const flame=p(g,new T.SphereGeometry(1,12,10).scale(.022,.059,.022).translate(0,.059,0),flameMat,0,.041,0,1,1,1);const core=p(g,new T.SphereGeometry(1,10,8).scale(.010,.030,.010).translate(0,.030,0),flameCore,0,.054,0,1,1,1);flame.visible=core.visible=false;flames.push({g,flame,core});}
  item('lanterna',cx,1.29,cz+.05,buildLantern);
  const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.position.set(.42,1.18,-.70);carriedLantern.visible=false;
- // Physical pickup props: printed matchbox, forged pincers, draped fabric.
- const cardboard=new T.MeshStandardMaterial({color:0x9a7446,roughness:.92});
- const striker=new T.MeshStandardMaterial({color:0x482b20,roughness:1});
- const matchWood=new T.MeshStandardMaterial({color:0xb99158,roughness:.9});
- const matchRed=new T.MeshStandardMaterial({color:0x852526,roughness:.9});
- const labelCanvas=document.createElement('canvas');labelCanvas.width=512;labelCanvas.height=320;const lc=labelCanvas.getContext('2d');lc.fillStyle='#bd9a65';lc.fillRect(0,0,512,320);lc.strokeStyle='#78382a';lc.lineWidth=8;lc.strokeRect(12,12,488,296);lc.lineWidth=3;lc.strokeRect(25,25,462,270);lc.fillStyle='#712e22';lc.textAlign='center';lc.font='bold 54px Georgia';lc.fillText('FIAMMIFERI',256,180);lc.font='28px Georgia';lc.fillText('◆  DI SICUREZZA  ◆',256,232);for(let i=0;i<6500;i++){lc.fillStyle=i%2?'#53361a12':'#fff0bb20';lc.fillRect(rand()*512,rand()*320,1+rand()*3,1+rand()*3);}const labelMap=new T.CanvasTexture(labelCanvas);labelMap.colorSpace=T.SRGBColorSpace;const matchLabel=new T.MeshStandardMaterial({map:labelMap,roughness:.95});
- item('fiammiferi',hx-1.25,1.14,hz+4.65,g=>{g.rotation.y=.27;p(g,box,cardboard,0,0,0,.19,.055,.12);p(g,box,matchLabel,0,.029,0,.19,.003,.12);p(g,box,striker,0,0,.061,.18,.041,.002);p(g,box,cardboard,.099,-.003,0,.014,.045,.103);for(let i=0;i<2;i++){const z=.075+i*.022;p(g,box,matchWood,0,-.021,z,.14,.006,.006,0,.02);p(g,new T.SphereGeometry(1,10,8),matchRed,.069,-.021,z,.010,.008,.008);}});
- const handleGeo=new T.CapsuleGeometry(.024,.20,4,10);
- const jawGeo=new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(-.052,0,0),new T.Vector3(-.080,.055,0),new T.Vector3(-.060,.105,0),new T.Vector3(-.012,.12,0)]),12,.018,8,false);
- item('tenaglie',hx-3.45,level+1.27,hz+1.8,g=>{g.rotation.x=-Math.PI/2;g.rotation.z=.38;for(const d of [-1,1]){p(g,handleGeo,mats.wood,d*.088,-.22,0,1,1,1,0,d*.27);p(g,box,mats.iron,d*.053,-.08,0,.035,.23,.033,0,d*.30);const jaw=p(g,jawGeo,mats.iron,0,.025,0,d,1,1);if(d<0)jaw.material=mats.iron;}p(g,cyl,mats.iron,0,.02,0,.053,.036,.053,Math.PI/2);p(g,cyl,mats.iron,0,.02,.025,.023,.014,.023,Math.PI/2);});
- const clothMat=mats.rag.clone();clothMat.side=T.DoubleSide;clothMat.roughness=1;
- const ragGeo=new T.PlaneGeometry(.42,.34,40,32);const rp=ragGeo.attributes.position;for(let i=0;i<rp.count;i++){const x=rp.getX(i),z=rp.getY(i),u=x/.21,v=z/.17;const edge=Math.max(Math.abs(u),Math.abs(v));const fold=.032*Math.sin(x*37+Math.sin(z*16)*1.3)+.018*Math.cos(z*29-x*11);rp.setXYZ(i,x*(1+.07*Math.sin(z*75)*edge**5),.035+.035*Math.exp(-((x+.05)**2+z*z)*42)+fold,z*(1+.055*Math.cos(x*83)*edge**6));}ragGeo.computeVertexNormals();
- item('straccio',hx+3.45,level+1.255,hz+1.8,g=>{g.rotation.y=-.25;p(g,ragGeo,clothMat,0,0,0,1,1,1);const threadGeo=new T.CylinderGeometry(.0007,.001,1,4);for(let i=0;i<20;i++){const x=-.19+i*.019;const z=.17+rand()*.015;p(g,threadGeo,clothMat,x,.024,z,.9,.025+rand()*.018,.9,Math.PI/2,.12*Math.sin(i));}});
- item('innaffiatoio',hx+2.7,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});
- for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();b.parent.add(m);}
+ item('tenaglie',hx-5.25,level+1.27,hz+1.8,g=>{for(const d of [-1,1]){p(g,box,mats.iron,d*.055,0,0,.055,.35,.045,0,d*.27);p(g,box,mats.wood,d*.11,-.16,0,.07,.22,.07,0,d*.27);}p(g,cyl,mats.iron,0,.12,0,.06,.045,.06,Math.PI/2);});
+ item('straccio',hx+5.25,level+1.27,hz+1.8,g=>{p(g,box,mats.rag,0,0,0,.37,.09,.28,0,.13);});
+ item('innaffiatoio',hx+4.5,.96,hz-2.8,g=>{p(g,cyl,mats.iron,0,0,0,.18,.35,.18);p(g,wheel,mats.iron,.15,.13,0,.16,.20,.16);p(g,cyl,mats.iron,-.25,.12,0,.045,.44,.045,0,-.85);});
+ // V5: independent entrance, rug and trapdoor.
+ finish(darkMetal,'metallo_arrugginito',.8,{bump:.006,strength:.012}); // brass and enamel retain their own physical materials
+ const front=lp(house,entranceMat,0,1.12,4.02,1.94,2.24,.12,'porta di ingresso');
+ for(const zz of [-.072,.072]){for(const xx of [.13,1.81])mesh(front.g,metricBox(.15,2.15,.045,.75),entranceMat,xx,0,zz);for(const yy of [-1.0,0,1.0])mesh(front.g,metricBox(1.65,.16,.045,.75),entranceMat,.97,yy,zz);for(const yy of [-.51,.51])for(const xx of [.53,1.41])mesh(front.g,metricBox(.65,.78,.035,.75),entranceMat,xx,yy,zz);mesh(front.g,new T.SphereGeometry(.055,12,8),brass,1.73,-.08,zz*1.9);}
+ for(const d of [-1,1]){L(house,box,mats.roof,d*.89,2.94,4.75,1.94,.13,1.9,0,0,-d*.20);local(house,mats.wood,d*1.52,2.65,4.8,.14,.18,1.5);}
+ const rug=mesh(house,new T.BoxGeometry(2.06,.035,3.54),rugMat,hx-.2,.19,hz-1.25);
+ const hatchWood=finish(new T.MeshStandardMaterial({color:0xbba790,roughness:.88}),'legno_porta_verticale',1.45,{bump:.007,strength:.012,variation:.08});
+ const cellarWall=finish(new T.MeshStandardMaterial({color:0xb8b4a8,roughness:.96}),'pietra_muschio',1.45,{bump:.018,strength:.025,variation:.12});
+ const cellarFloor=mats.cellarPaving||finish(new T.MeshStandardMaterial({color:0xb0a99a,roughness:.96}),'pietra_muschio',1.8,{bump:.012,strength:.019,variation:.10});tileSizes.set(cellarFloor,1.5);
+ const barrelWood=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.93}),'legno_porta_verticale',.85,{bump:.006,strength:.011,variation:.08});
+ const grateMat=mats.gateIron||mats.iron;tileSizes.set(grateMat,.70);
+ const hatch=new T.Group();hatch.position.set(hx-.2,.095,hz-3);house.add(hatch);mesh(hatch,metricBox(2,.12,3.5,1.2),hatchWood,0,0,1.75);mesh(hatch,new T.TorusGeometry(.09,.018,8,20),brass,0,.09,3.1).rotation.x=-Math.PI/2;
+ let rugOpen=false,hatchOpen=false,below=false;
+ const cellar=new T.Group();cellar.name='DevLAN-cellar';root.add(cellar);const fy=-3.6;
+ // A continuous L-shaped underground route to the observation chamber behind the portrait.
+ // The tunnel goes around the crypt, never through its occupied volume.
+ const zones=[[38.8,40.8,14,17.5],[38.8,40.8,-38,14],[.1,38.8,-38,-35.6],[.1,2.5,-35.6,-34.11],[40.8,45,-8,-3],[34.5,38.8,-17,-12],[40.8,45,2,7]];
+ const inZone=(x,z)=>zones.some(([a,b,c,d])=>x>=a-1e-5&&x<=b+1e-5&&z>=c-1e-5&&z<=d+1e-5);
+ const eyeY=-1.15+(.5-108/600)*.9875, viewingFloor=eyeY-1.65;
+ const observationFloor=(x,z)=>z<=-35.6?fy+(viewingFloor-fy)*T.MathUtils.clamp((10-x)/7,0,1):(z<-34.11&&z>=-35.6&&x>=.1&&x<=2.5?viewingFloor:fy);
+ function slabs(mat,a,b,c,d,y,h){const nx=Math.ceil((b-a)/7),nz=Math.ceil((d-c)/7),dx=(b-a)/nx,dz=(d-c)/nz;for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)B(cellar,mat,a+(i+.5)*dx,y,c+(j+.5)*dz,dx,h,dz);}
+ function room(a,b,c,d){
+  if(c===14){for(const x of [a-.09,b+.09])B(cellar,cellarWall,x,-1.85,(c+d)/2,.18,3.9,d-c);return;}
+  // Raise the last stretch by a physical stairway and keep its ceiling below grade.
+  if(c===-38&&a<3){const sections=[[.1,3],[3,10],[10,b]];for(const [lo,hi] of sections){if(hi<=lo)continue;if(lo===3){for(let i=0;i<12;i++){const dx=(hi-lo)/12,x=lo+(i+.5)*dx,y=observationFloor(x,(c+d)/2);B(cellar,cellarFloor,x,y-.12,(c+d)/2,dx+.002,.24,d-c);}}else slabs(cellarFloor,lo,hi,c,d,observationFloor((lo+hi)/2,(c+d)/2)-.12,.24);}}
+  else slabs(cellarFloor,a,b,c,d,observationFloor((a+b)/2,(c+d)/2)-.12,.24);
+  const raised=c<=-35.6&&a<3||c===-35.6;const roofY=raised?-.23:fy+2.85;
+  slabs(cellarWall,a,b,c,d,roofY,.18);
+  for(const [x,z,w,l] of [[a,(c+d)/2,.18,d-c],[b,(c+d)/2,.18,d-c],[(a+b)/2,c,b-a,.18],[(a+b)/2,d,b-a,.18]]){
+   const along=w>l,n=Math.ceil((along?w:l)/.4);
+   for(let i=0;i<n;i++){const xx=x+(along?((i+.5)/n-.5)*w:0),zz=z+(!along?((i+.5)/n-.5)*l:0);if(inZone(xx+(along?0:.22),zz+(along?.22:0))&&inZone(xx-(along?0:.22),zz-(along?.22:0)))continue;
+    if(c===-35.6&&along&&Math.abs(z-d)<.01)continue; // existing crypt wall is the terminal wall, with eye apertures only.
+    const bottom=observationFloor(xx,zz)-.15,top=roofY+.09;B(cellar,cellarWall,xx,(top+bottom)/2,zz,along?w/n+.003:.18,top-bottom,along?.18:l/n+.003);
+   }
+  }
+ }
+ zones.forEach(z=>room(...z));
+ for(let i=0;i<16;i++)B(cellar,cellarFloor,39.8,.10-(i+1)*3.70/16-.08,17.5-(i+.5)*3.5/16,1.8,.16,3.5/16);
+ // Grates span the cell frontage, with a hinged 1.25 m opening and masonry jambs.
+ function cellGate(x,z){const width=5,opening=1.25,half=opening/2,bar=.045;
+  const solid=(zz,len)=>{cellarSolids.push({x,z:zz,w:.065,d:len/2});};
+  for(const side of [-1,1]){const lo=side<0?-width/2:half,hi=side<0?-half:width/2;for(let i=0;i<=Math.ceil((hi-lo)/.16);i++){const zz=z+lo+(hi-lo)*i/Math.ceil((hi-lo)/.16);B(cellar,grateMat,x,fy+1.35,zz,bar,2.7,bar);}for(const y of [.12,1.25,2.55])B(cellar,grateMat,x,fy+y,z+(lo+hi)/2,.065,.065,hi-lo);solid(z+(lo+hi)/2,hi-lo);}
+  const g=new T.Group();g.position.set(x,fy+1.35,z+half);g.rotation.y=Math.PI/2;cellar.add(g);
+  for(let i=0;i<=8;i++)mesh(g,metricBox(.045,2.68,.045,.7),grateMat,i*opening/8,-.01,0);
+  for(const y of [-1.27,0,1.25])mesh(g,metricBox(opening,.06,.06,.7),grateMat,half,y,0);
+  const a={g,x,y:fy+1.35,z:z+half,w:opening,h:2.7,d:.07,label:'grata della cella',open:false,baseRotation:Math.PI/2,openRotation:x>39.8?0:Math.PI,cellar:true};moving.push(a);movingTargets.push(g);
+ }
+ cellGate(41.2,-5.5);cellGate(38.4,-14.5);
+ for(const [x,z] of [[43,-4.15],[36.5,-15.8]]){B(cellar,hatchWood,x,fy+.35,z,1.5,.65,.65);cellarSolids.push({x,z,w:.75,d:.325});}
+ // Curved timber staves and iron hoops, with vertical wood UVs and shared DevLAN material.
+ const hoopSmall=new T.TorusGeometry(.332,.025,5,20),hoopLarge=new T.TorusGeometry(.368,.025,5,20);
+ const barrelGeo=new T.LatheGeometry([[0,0],[.29,0],[.32,.04],[.37,.32],[.37,.60],[.32,.88],[.29,.92],[0,.92]].map(([x,y])=>new T.Vector2(x,y)),24);
+ const barrelUv=barrelGeo.attributes.uv;for(let i=0;i<barrelUv.count;i++)barrelUv.setX(i,barrelUv.getX(i)*2.5);
+ for(let i=0;i<5;i++){const x=43.9,z=2.55+i*.92;part(cellar,barrelGeo,barrelWood,x,fy,z,1,1,1);for(const y of [.10,.43,.80])part(cellar,y===.43?hoopLarge:hoopSmall,grateMat,x,fy+y,z,1,1,1,Math.PI/2);cellarSolids.push({x,z,w:.38,d:.38});}
+ const cellarAnchors=[[39.8,12],[39.8,0],[39.8,-12],[39.8,-24],[39.8,-36.8],[30,-36.8],[18,-36.8],[6,-36.8],[1.3,-35]].map(([x,z])=>new T.Vector3(x,observationFloor(x,z)+2.05,z));const cellarLights=Array.from({length:2},()=>{const l=new T.PointLight(0xffc48a,0,8,2);scene.add(l);return l;});let lastCellarLight=-Infinity;const lanternWorld=new T.Vector3();function updateCellarLights(time){if(time-lastCellarLight<90)return;lastCellarLight=time;const nearest=cellarAnchors.map(p=>({p,d:p.distanceTo(rig.position)})).sort((a,b)=>a.d-b.d);cellarLights.forEach((l,i)=>{const a=nearest[i];l.position.copy(a.p);l.intensity=(below||hatchOpen)?13*(1-T.MathUtils.smoothstep(a.d,6,9)):0;});}
+ let wellMixer,wellAction,wellBucket,wellModel,wellPlaying=false;
+ const wellPos=new T.Vector3(40,0,9);const wellRadius=2.24;
+ const wellStone=finish(new T.MeshStandardMaterial({color:0xc2b39a,roughness:.93}),'pietra_muschio',1.2,{bump:.007,strength:.012});
+ const wellWater=new T.MeshStandardMaterial({color:0x435f60,metalness:.08,roughness:.32});
+ const wellRope=finish(new T.MeshStandardMaterial({color:0xa28b61,roughness:1}),'tessuto_polveroso',.5,{bump:.001,relief:false});
+ const wellWood=finish(new T.MeshStandardMaterial({color:0xaa9275,roughness:.9}),'legno_vecchio',.8,{bump:.004,relief:false});
+ const wellIron=finish(new T.MeshStandardMaterial({color:0x888078,roughness:.75,metalness:.5}),'metallo_arrugginito',.8,{bump:.003,relief:false});
+ new GLTFLoader().load('assets/models/pozzo-custode.glb',g=>{
+  wellModel=g.scene;wellModel.position.copy(wellPos);outside.add(wellModel);
+  const staticGroups=new Map(),oldMaterials=new Set(),staticMeshes=[];
+  wellModel.updateMatrixWorld(true);const inv=new T.Matrix4().copy(wellModel.matrixWorld).invert();
+  wellModel.traverse(o=>{if(/Secchio.*Doghe.*cerchiature/i.test(o.name))wellBucket=o;if(!o.isMesh)return;
+   const old=o.material,name=old.name||'';oldMaterials.add(old);
+   o.material=/acqua/i.test(name)?wellWater:/canapa/i.test(name)?wellRope:/secchio/i.test(name)?wellWood:/ferro/i.test(name)?wellIron:wellStone;
+   o.castShadow=false;o.receiveShadow=false;
+   let animated=!!o.morphTargetInfluences;for(let p=o;p&&p!==wellModel;p=p.parent)if(/ASSE.*(Secchio|Puleggia)|Corda.*dinamica/i.test(p.name))animated=true;
+   if(animated)return;
+   const geo=o.geometry.clone();geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));
+   if(!staticGroups.has(o.material))staticGroups.set(o.material,[]);staticGroups.get(o.material).push(geo);staticMeshes.push(o);
+  });
+  for(const [mat,geos] of staticGroups){const merged=mergeGeometries(geos,false);if(merged){const m=new T.Mesh(merged,mat);m.name='DevLAN-pozzo-statico';wellModel.add(m);for(const o of staticMeshes)if(o.material===mat){o.removeFromParent();o.geometry.dispose();}}for(const geo of geos)geo.dispose();}
+  for(const m of oldMaterials)m.dispose();
+  wellMixer=new T.AnimationMixer(wellModel);if(g.animations.length){wellAction=wellMixer.clipAction(g.animations[0]);wellAction.setLoop(T.LoopOnce,1);wellAction.clampWhenFinished=true;wellAction.play();wellMixer.update(0);wellAction.paused=true;wellMixer.addEventListener('finished',()=>{wellPlaying=false;});}
+ },undefined,e=>console.warn('Pozzo non caricato',e));
+ function playWell(){if(wellAction&&!wellPlaying){wellPlaying=true;wellAction.reset();wellAction.enabled=true;wellAction.paused=false;wellAction.play();}}
+ function panelBlocked(a,x,z){const angle=a.g.rotation.y,dx=x-a.g.position.x,dz=z-a.g.position.z,lx=Math.cos(angle)*dx-Math.sin(angle)*dz,lz=Math.sin(angle)*dx+Math.cos(angle)*dz;return lx> -playerRadius&&lx<a.w+playerRadius&&Math.abs(lz)<a.d/2+playerRadius&&rig.position.y<a.y+a.h/2&&rig.position.y+1.6>a.y-a.h/2;}
+ function undergroundBlocked(x,z){if(x>39.02&&x<40.58&&z>=17.25&&z<18.3)return false;const r=playerRadius;return ![[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.707,r*.707],[-r*.707,r*.707],[r*.707,-r*.707],[-r*.707,-r*.707]].every(([a,b])=>inZone(x+a,z+b))||cellarSolids.some(c=>Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)||moving.some(a=>a.cellar&&panelBlocked(a,x,z));}
+ // DevLAN static batching: retain normals and UVs, index vertices, bound each exterior/cellar sector separately.
+ const merged=new Map();const v=new T.Vector3(),n=new T.Vector3(),nm=new T.Matrix3();
+ for(const [key,b] of batches){if(!metricGeometries.has(b.geo))continue;const k=b.parent.uuid+b.mat.uuid+b.cell;let out=merged.get(k);if(!out){out={parent:b.parent,mat:b.mat,pos:[],norm:[],uv:[],index:[]};merged.set(k,out);}const g=b.geo;for(const matrix of b.matrices){const base=out.pos.length/3;nm.getNormalMatrix(matrix);for(let i=0;i<g.attributes.position.count;i++){v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);n.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();out.pos.push(v.x,v.y,v.z);out.norm.push(n.x,n.y,n.z);out.uv.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i));}for(let i=0;i<g.index.count;i++)out.index.push(base+g.index.getX(i));}batches.delete(key);}
+ for(const b of merged.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setIndex(b.index);g.computeBoundingBox();g.computeBoundingSphere();const m=new T.Mesh(g,b.mat);m.matrixAutoUpdate=false;m.updateMatrix();b.parent.add(m);}
+ for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;m.computeBoundingBox();m.computeBoundingSphere();m.matrixAutoUpdate=false;m.updateMatrix();b.parent.add(m);}
+ merged.clear();batches.clear();
  const light=new T.PointLight(0xffbd73,0,7,2);scene.add(light);
- const drawer=new T.Group();drawer.position.set(hx-3.65,.68,hz-2.45);house.add(drawer);
- function dp(mat,x,y,z,w,h,d){return mesh(drawer,box,mat,x,y,z,w,h,d);}
+ const drawer=new T.Group();drawer.position.set(hx-5.45,.68,hz-2.77);house.add(drawer);
+ function dp(mat,x,y,z,w,h,d){return mesh(drawer,metricBox(w,h,d,1.2),mat,x,y,z);}
  dp(mats.wood,0,0,0,.62,.045,.36);dp(mats.wood,0,.10,.19,.68,.22,.07);for(const d of [-1,1])dp(mats.wood,d*.29,.09,0,.04,.18,.36);dp(mats.wood,0,.09,-.17,.60,.18,.04);dp(mats.iron,0,.11,.25,.19,.045,.065);
+ const matchTop=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.91}),'fiammiferi_etichetta',1,{bump:0,relief:false});
+ const matchStrike=finish(new T.MeshStandardMaterial({color:0xffffff,roughness:.96}),'fiammiferi_zigrino',1,{bump:.001,relief:false});
+ const matchPaper=new T.MeshStandardMaterial({color:0x9b7750,roughness:1});
+ item('fiammiferi',hx-5.45,.75,hz-2.77,g=>p(g,box,[matchPaper,matchPaper,matchTop,matchPaper,matchStrike,matchStrike],0,0,0,.17,.045,.105));
+ drawer.add(items.fiammiferi.g);items.fiammiferi.g.position.set(0,.052,.045);
  function sign(label,x,y,z,ry=0){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const ctx=cv.getContext('2d');ctx.fillStyle='#392b20';ctx.fillRect(0,0,512,128);ctx.strokeStyle='#ac9469';ctx.lineWidth=7;ctx.strokeRect(7,7,498,114);ctx.fillStyle='#f0dfb6';ctx.font='bold 54px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,64);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const p=mesh(house,new T.PlaneGeometry(1.05,.26),new T.MeshBasicMaterial({map:tex}),x,y,z);p.rotation.y=ry;}
- sign('CUCINA ←',hx-.6,1.95,hz+2.7);sign('BAGNO →',hx+.6,1.95,hz+2.7);sign('SCALE ↑',hx,2.15,hz+3.5);
+ // No directional signs in the residential interior.
  const porchLight=new T.PointLight(0xd0d8ec,0,9,2);porchLight.position.set(hx,2.8,hz+5);scene.add(porchLight);
- const kitchenLight=new T.PointLight(0xffd5a0,0,5.2,2);kitchenLight.position.set(hx-3.5,2.5,hz-.3);scene.add(kitchenLight);
+ const kitchenLight=new T.PointLight(0xffd5a0,0,5.2,2);kitchenLight.position.set(hx-5.3,2.5,hz-.3);scene.add(kitchenLight);
  const entryLight=new T.PointLight(0xb7c9dc,0,4.5,2);entryLight.position.set(hx,2.1,hz+3);scene.add(entryLight);
- const lampShade=new T.MeshStandardMaterial({color:0x706045,roughness:.8,emissive:0xffba70,emissiveIntensity:.35});mesh(house,new T.CylinderGeometry(.13,.25,.2,12),lampShade,hx-3.5,2.58,hz-.3);
- function inside(x,z){return Math.abs(x-hx)<4.88&&Math.abs(z-hz)<3.88;}
- function stair(x,z){return Math.abs(x-hx)<.92&&z<=hz+3.25&&z>=hz-1.85;}
- function blocked(x,z){if(Math.abs(x-29)<.45&&z>=-32.5&&z<=30.5)return true;if(Math.abs(z+32)<.45&&Math.abs(x)<29)return true;if(Math.abs(z-30)<.45&&Math.abs(x)<29&&!(state.gate&&Math.abs(x)<2.12))return true;if(stair(x,z)&&!state.lit&&z<hz+2.5)return true;
- if(rig.position.y>.38&&rig.position.y<2.8&&Math.abs(z-hz-.7)<2.55&&Math.abs(x-hx)>.76&&Math.abs(x-hx)<1.22)return true;
- if(rig.position.y>2.65&&Math.abs(z-hz-.7)<2.55&&Math.abs(x-hx)>.88&&Math.abs(x-hx)<1.24)return true;
- if(Math.abs(x-cx)<1.68&&Math.abs(z-cz)<.98){if(!state.coachOpen||Math.abs(x-cx)>.65)return true;}
- for(const t of trees)if(Math.hypot(x-t.x,z-t.z)<t.r)return true;for(const c of colliders)if(Math.abs(rig.position.y-c.floor)<1.55&&Math.abs(x-c.x)<c.w+.16&&Math.abs(z-c.z)<c.d+.16)return true;return false;}
- function floor(x,z,base){if(!inside(x,z)){if(state.coachOpen&&Math.abs(x-cx)<.72&&Math.abs(z-cz)<1.12)return 1.10;if(state.coachOpen&&Math.abs(x-cx)<.72&&z>cz+1.12&&z<cz+1.42)return .48;return base;}if(stair(x,z))return Math.max(.10,Math.min(state.lit?level:.35,(hz+3.25-z)/5.1*level));return rig.position.y>2.6?level:.10;}
+ const lampShade=new T.MeshStandardMaterial({color:0x706045,roughness:.8,emissive:0xffba70,emissiveIntensity:.35});mesh(house,new T.CylinderGeometry(.13,.25,.2,12),lampShade,hx-5.3,2.58,hz-.3);
+ function inside(x,z){return Math.abs(x-hx)<6.88&&Math.abs(z-hz)<3.88;}
+ function stair(x,z){return Math.abs(x-hx-stairX)<.76&&z<=hz+2.65&&z>=hz-1.85;}
+ function blocked(x,z){if(below)return undergroundBlocked(x,z);if(rig.position.y<1.6&&Math.hypot(x-wellPos.x,z-wellPos.z)<wellRadius+playerRadius)return true;if(moving.some(a=>!a.cellar&&panelBlocked(a,x,z)))return true;if(hatchOpen&&x>38.8&&x<40.8&&z>14&&z<17.3&&rig.position.z<17.5)return true;if(!front.open&&Math.abs(x-hx)<.96&&Math.abs(z-hz-4.02)<.22)return true;if(Math.abs(x-29)<.45&&z>=-32.5&&z<=30.5)return true;if(Math.abs(z+32)<.45&&Math.abs(x)<29)return true;if(Math.abs(z-30)<.45&&Math.abs(x)<29&&!(state.gate&&Math.abs(x)<2.12))return true;if(stair(x,z)&&rig.position.y<.35&&rig.position.x<hx+stairX-.76&&z>hz-.725&&z<hz+2.4)return true;if(stair(x,z)&&!state.lit&&z<hz+2.0)return true;
+ if(rig.position.y>.38&&rig.position.y<2.8&&Math.abs(z-hz-.4)<2.25&&Math.abs(x-hx-stairX)>.76&&Math.abs(x-hx-stairX)<1.22)return true;
+ if(rig.position.y>2.65&&Math.abs(z-hz-2.70)<.18&&Math.abs(x-hx-stairX)<1.12)return true;
+ if(rig.position.y>2.65&&Math.abs(z-hz-.4)<2.25&&Math.abs(x-hx-stairX)>.88&&Math.abs(x-hx-stairX)<1.24)return true;
+ if(Math.abs(x-cx)<1.82&&Math.abs(z-cz)<1.18){if(!state.coachOpen||Math.abs(x-cx)>.58||z<cz+.04)return true;}if(panelBlocked({g:coachDoor,w:1.48,h:1.52,d:.12,y:1.95},x,z))return true;
+ if(drawer.position.z>hz-2.73&&rig.position.y<1.4&&Math.abs(x-drawer.position.x)<.34+playerRadius&&Math.abs(z-drawer.position.z)<.22+playerRadius)return true;for(const t of trees)if(Math.hypot(x-t.x,z-t.z)<t.r+playerRadius)return true;for(const c of colliders)if(Math.abs(rig.position.y-c.floor)<1.55&&Math.abs(x-c.x)<c.w+playerRadius&&Math.abs(z-c.z)<c.d+playerRadius)return true;return false;}
+ function floor(x,z,base){const onRamp=x>=38.8&&x<=40.8&&z>=14&&z<=17.5;const rampY=.10-3.70*T.MathUtils.clamp((17.5-z)/3.5,0,1);if(below){if(z>17.5&&x>38.8&&x<40.8){below=false;return .10;}return onRamp?rampY:observationFloor(x,z);}if(hatchOpen&&onRamp&&rig.position.y<.5){below=true;return rampY;}if(!inside(x,z)){if(state.coachOpen&&Math.abs(x-cx)<.72&&Math.abs(z-cz)<1.12)return 1.10;if(state.coachOpen&&Math.abs(x-cx)<.72&&z>cz+1.12&&z<cz+1.42)return .48;return base;}if(stair(x,z)){const ramp=(hz+2.65-z)/4.5*level;if(rig.position.y<.35&&ramp>2.25)return .10;return Math.max(.10,Math.min(state.lit?level:.35,ramp));}return rig.position.y>2.6?level:.10;}
  function target(){const {x,y,z}=rig.position;const near=(a,b,c,r=1.65)=>Math.hypot(x-a,z-b)<r&&Math.abs(y-c)<1.6;
- if(near(cx,cz+1.4,0,1.6)&&!state.coachOpen)return {label:'Apri lo sportello della carrozza — E',action:()=>{state.coachOpen=true;dirty();}};
- for(const [id,it] of Object.entries(items))if(!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
+ // Collect by gaze OR proximity once the drawer is physically open; don't require hitting a 17 cm box.
+ if(!below&&state.drawer&&!state.fiammiferi&&near(hx-5.45,drawer.position.z,0,1.75)&&drawer.position.z>hz-2.45)return {label:'Raccogli i fiammiferi — E / grilletto VR / tocca',action:()=>{state.fiammiferi=true;items.fiammiferi.g.visible=false;dirty();}};
+ if(!below&&state.drawer&&!state.fiammiferi&&near(hx-5.45,drawer.position.z,0,1.75))return {label:'Apertura del cassetto…'};
  if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
- if((stair(x,z)||Math.abs(x-hx)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?'È troppo buio. Accendi la lanterna.':'È troppo buio. Trova la lanterna.'};
- if(near(hx-3.65,hz-2.45,0,1.35)&&(!state.innaffiatoio||state.water))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
- if(state.innaffiatoio&&!state.water&&near(hx-3.65,hz-2.9,0))return {label:'Riempi innaffiatoio al lavandino — E',action:()=>{state.water=true;dirty();}};
+ if(!below&&near(hx-.2,hz-1.25,0,2.8)){if(!rugOpen&&aimed([rug],3.5))return {label:"Sposta il tappeto — E",action:()=>{rugOpen=true;}};if(rugOpen&&!hatchOpen&&aimed([hatch],3.5))return {label:"Apri la botola — E",action:()=>{hatchOpen=true;}};}
+ if(below){if(z>-35.4&&z<-34.11&&x>.1&&x<2.5)return {label:"Osserva la stanza attraverso gli occhi del ritratto"};const hit=aimed(moving.filter(a=>a.cellar).map(a=>a.g),2.6);const a=hit&&moving.find(a=>a.cellar&&hit.object.parent===a.g);if(a)return {label:(a.open?'Chiudi ':'Apri ')+a.label+' — E',action:()=>{a.open=!a.open;}};return null;}
+ if(!below&&wellBucket&&wellModel&&wellModel.visible&&Math.hypot(x-wellPos.x,z-wellPos.z)<4){const hit=aimed([wellModel],4);if(hit&&(()=>{for(let o=hit.object;o;o=o.parent)if(o===wellBucket)return true;return false;})())return {label:"Clicca sul secchio",action:playWell,clickOnly:true};}
+ 
+ if(near(hx-5.45,drawer.position.z,0,2.0)&&aimed([drawer],2.7))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / clic',action:()=>{state.drawer=!state.drawer;dirty();}};
+ if(!below){const hit=aimed(movingTargets,2.6);const a=hit&&moving.find(a=>{let o=hit.object;while(o){if(o===a.g)return true;o=o.parent;}return false;});if(a&&!a.cellar)return {label:(a.open?"Chiudi ":"Apri ")+a.label+" — E",action:()=>{a.open=!a.open;}};}
+ if(near(cx,cz+1.4,0,1.6)&&!state.coachOpen)return {label:'Apri lo sportello della carrozza — E',action:()=>{state.coachOpen=true;dirty();}};
+ for(const [id,it] of Object.entries(items))if(id!=='fiammiferi'&&!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
+ if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
+ if((stair(x,z)||Math.abs(x-hx-stairX)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?'È troppo buio. Accendi la lanterna.':'È troppo buio. Trova la lanterna.'};
+ if(near(hx-5.45,hz-2.77,0,1.35))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
+ if(state.innaffiatoio&&!state.water&&near(hx-5.45,hz-2.9,0))return {label:'Riempi innaffiatoio al lavandino — E',action:()=>{state.water=true;dirty();}};
  if(Math.hypot(x,z-29.7)<2&&!state.gate&&state.tenaglie)return {label:'Taglia il lucchetto con le tenaglie — E',action:()=>{state.gate=true;dirty();}};
  return null;}
- function update(time){const {x,y,z}=rig.position;outside.visible=x>12;house.visible=x>22;upper.visible=x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; kitchenLight.intensity=nearHouse&&y<1.4?28:0;entryLight.intensity=nearHouse&&y<1.4?12:0;porchLight.intensity=nearHouse&&y<1.4?16:0;drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.45+(state.drawer?.42:0),.16);coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?-1.5:0,.14);carriedLantern.visible=state.lanterna;const camera=rig.children.find(o=>o.isCamera);if(camera){carriedLantern.position.set(.42,-.45,-.72).applyQuaternion(camera.quaternion).add(camera.position);carriedLantern.quaternion.copy(camera.quaternion);}const lp=new T.Vector3();carriedLantern.getWorldPosition(lp);light.position.copy(lp);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=.059*(1+.12*Math.sin(time*.015));}light.intensity=state.lit?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20;}
+ let previousTime; function update(time){const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellMixer&&wellPlaying)wellMixer.update(elapsed);if(wellModel)wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving)a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),1-Math.exp(-8*elapsed));rug.position.z=T.MathUtils.lerp(rug.position.z,hz-1.25+(rugOpen?3.6:0),1-Math.exp(-6*elapsed));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;const {x,y,z}=rig.position;outside.visible=(!below||y> -1.7)&&x>12;house.visible=(!below||y> -1.7)&&x>22;upper.visible=(!below||y> -1.7)&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-10.46*elapsed));coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?-1.5:0,1-Math.exp(-9.05*elapsed));carriedLantern.visible=state.lanterna;const camera=rig.children.find(o=>o.isCamera);if(camera){carriedLantern.position.set(.42,-.45,-.72).applyQuaternion(camera.quaternion).add(camera.position);carriedLantern.quaternion.copy(camera.quaternion);}carriedLantern.getWorldPosition(lanternWorld);light.position.copy(lanternWorld);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
+ metricCache.clear();
  function restore(v){for(const k of Object.keys(state))state[k]=!!v?.[k];dirty();}
- return {state,blocked,floor,target,update,inside,restore};
+ return {state,blocked,floor,target,update,inside,restore,underground:()=>below};
 }
