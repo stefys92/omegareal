@@ -86,12 +86,7 @@ jobs:
             adb install dist/OmegaReal-Android.apk
             adb logcat -c
             adb shell am start -W -n com.omegareal.cemetery/.MainActivity
-            for attempt in $(seq 1 36); do
-              if adb logcat -d -s OmegaReal:I | grep -q 'OmegaReal menu ready'; then exit 0; fi
-              sleep 5
-            done
-            adb logcat -d -s OmegaReal:I chromium:E AndroidRuntime:E
-            exit 1
+            bash -c 'for attempt in $(seq 1 36); do if adb logcat -d -s OmegaReal:I | grep -q "OmegaReal menu ready"; then exit 0; fi; sleep 5; done; adb logcat -d -s OmegaReal:I chromium:E AndroidRuntime:E; exit 1'
       - uses: actions/upload-artifact@v4
         with:
           name: OmegaReal-signed-APK
