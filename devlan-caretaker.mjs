@@ -368,7 +368,8 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  outside.add(wellModel);
  const wellWater=new T.MeshStandardMaterial({color:0x435f60,roughness:.23,metalness:.08});
  const wellRope=finish(new T.MeshStandardMaterial({color:0x92816a,roughness:.95}),'tessuto_polveroso',.5,{relief:false});
- let wellBucket,wellMixer,wellAction,wellPlaying=false;
+ let wellBucket,wellMixer,wellAction,wellPlaying=false,fillNoticeUntil=0,fillSplash=0;
+ const splash=new T.Group();scene.add(splash);splash.visible=false;const dropMat=new T.MeshBasicMaterial({color:0x9ac4d2,transparent:true,opacity:.8});for(let i=0;i<12;i++)splash.add(new T.Mesh(new T.SphereGeometry(.025,5,4),dropMat));
  new GLTFLoader().load('assets/models/pozzo-custode.glb',gltf=>{
   gltf.scene.traverse(object=>{
    if(!object.isMesh)return;
@@ -386,7 +387,7 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
   wellMixer=new T.AnimationMixer(gltf.scene);
   wellAction=wellMixer.clipAction(clip).setLoop(T.LoopOnce,1);
   wellAction.clampWhenFinished=true;
-  wellMixer.addEventListener('finished',()=>{wellPlaying=false;});
+  wellMixer.addEventListener('finished',()=>{wellPlaying=false;if(state.innaffiatoio&&!state.water){state.water=true;fillNoticeUntil=performance.now()+3500;fillSplash=.8;dirty();}});
  },undefined,error=>console.warn('Pozzo non caricato',error));
  function playWell(){
   if(!wellAction||wellPlaying)return;
@@ -441,6 +442,7 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
    return {label:'Apri la botola — E / grilletto VR / tocca',action:()=>{hatchOpen=true;}};
   }}
  if(below){if(withinRamp(x,z)&&z>ramp.foot+.4)return {label:'Scala del sotterraneo · risali verso la casa'};if(z>-35.4&&z<-34.11&&x>.1&&x<2.5)return {label:"Osserva la stanza attraverso gli occhi del ritratto"};const hit=aim(moving.filter(a=>a.cellar).map(a=>a.g),2.6);const a=hit&&moving.find(a=>a.cellar&&hit.object.parent===a.g);if(a)return {label:(a.open?'Chiudi ':'Apri ')+a.label+' — E',action:()=>{a.open=!a.open;}};return null;}
+ if(performance.now()<fillNoticeUntil)return {label:'Hai riempito l’innaffiatoio'};
  if(!below&&wellBucket&&wellAction&&wellModel.visible&&Math.hypot(x-wellPos.x,z-wellPos.z)<4){
    const hit=aim([wellModel],4);
    for(let object=hit?.object;object;object=object.parent){
@@ -454,17 +456,22 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  if(near(cx,cz+1.4,0,1.6)&&!state.coachOpen)return {label:'Apri lo sportello della carrozza — E',action:()=>{state.coachOpen=true;dirty();}};
  for(const [id,it] of Object.entries(items))if(id!=='fiammiferi'&&id!=='tenaglie'&&!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {label:'Raccogli '+id+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
  if((stair(x,z)||Math.abs(x-hx-stairX)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?'È troppo buio. Accendi la lanterna.':'È troppo buio. Trova la lanterna.'};
- if(state.innaffiatoio&&!state.water&&near(hx-5.45,hz-2.9,0))return {label:'Riempi innaffiatoio al lavandino — E',action:()=>{state.water=true;dirty();}};
+ if(near(hx-5.45,hz-2.9,0,1.35))return {label:'Il rubinetto è rotto'};
  if(near(hx-5.45,hz-2.77,0,1.35))return {label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
  if(Math.hypot(x,z-29.7)<2&&!state.gate&&state.tenaglie)return {label:'Taglia il lucchetto con le tenaglie — E',action:()=>{state.gate=true;dirty();}};
  return null;}
- let previousTime; function update(time){const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const blend=1-Math.exp(-8*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-10.46*elapsed));coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?-1.5:0,1-Math.exp(-9.05*elapsed));carriedLantern.visible=state.lanterna;const camera=rig.children.find(o=>o.isCamera);if(camera){carriedLantern.position.set(.37,-.53,-.78).applyQuaternion(camera.quaternion).add(camera.position);carriedLantern.quaternion.copy(camera.quaternion);}carriedLantern.getWorldPosition(lanternWorld);light.position.copy(lanternWorld);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
+ const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
+ function placeCarriedLantern(){const view=getViewCamera();if(!view)return;view.getWorldPosition(lanternHead);view.getWorldQuaternion(lanternQ);lanternDesired.set(.37,-.40,-.68).applyQuaternion(lanternQ).add(lanternHead);lanternDesired.y=T.MathUtils.clamp(lanternDesired.y,rig.position.y+.45,Math.max(rig.position.y+.65,lanternHead.y-.15));lanternSafe.copy(lanternHead);for(let i=1;i<=16;i++){lanternProbe.copy(lanternHead).lerp(lanternDesired,i/16);if(blocked(lanternProbe.x,lanternProbe.z,rig.position.z))break;lanternSafe.copy(lanternProbe);}carriedLantern.position.copy(rig.worldToLocal(lanternSafe));rig.getWorldQuaternion(rigQ);carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));}
+ let previousTime; function update(time){const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);if(fillSplash>0&&wellBucket){fillSplash=Math.max(0,fillSplash-elapsed);wellBucket.getWorldPosition(splash.position);splash.visible=fillSplash>0;for(let i=0;i<splash.children.length;i++){const a=i*2.399,t=1-fillSplash/.8;splash.children[i].position.set(Math.cos(a)*(.12+t*.3),.15+.35*Math.sin(t*Math.PI)-t*.3,Math.sin(a)*(.12+t*.3));}}else splash.visible=false;wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const blend=1-Math.exp(-8*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-10.46*elapsed));coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?-1.5:0,1-Math.exp(-9.05*elapsed));carriedLantern.visible=state.lanterna;if(state.lanterna)placeCarriedLantern();carriedLantern.getWorldPosition(lanternWorld);light.position.copy(lanternWorld);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
  metricCache.clear();
  function snapshot(){
   return {...state,rugOpen,hatchOpen,below,doors:moving.map(door=>door.open)};
  }
  function restore(saved){
   for(const key of Object.keys(state))state[key]=!!saved?.[key];
+  fillNoticeUntil=0;fillSplash=0;splash.visible=false;if(wellAction)wellAction.stop();wellPlaying=false;
+  if(inside(rig.position.x,rig.position.z)&&rig.position.y>2.6){state.lanterna=true;state.fiammiferi=true;state.lit=true;}
+  carriedLantern.visible=state.lanterna;
   const {x,y,z}=rig.position;
   const legacyUnderground=y<-.3&&inZone(x,z);
   below=typeof saved?.below==='boolean'?saved.below&&inZone(x,z):legacyUnderground;
