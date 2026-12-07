@@ -7,7 +7,7 @@ import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=108.1
 // DevLAN: external woodland and two-storey caretaker house.
 export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,treeGeos,treeBark,leafMap,leafGeo,treeClock,materials,dirty}){
  const root=new T.Group(),outside=new T.Group(),house=new T.Group(),upper=new T.Group();scene.add(root);root.add(outside,house,upper);
- const state={lanterna:false,fiammiferi:false,tenaglie:false,straccio:false,innaffiatoio:false,lit:false,water:false,gate:false,drawer:false,coachOpen:false};
+ const state={lanterna:false,fiammiferi:false,tenaglie:false,straccio:false,innaffiatoio:false,lit:false,water:false,waterAmount:0,gate:false,drawer:false,coachOpen:false};
  const hx=40,hz=17,level=3.0, stairX=1.48;let seed=8871;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const box=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,10),wheel=new T.TorusGeometry(1,.085,6,24),dummy=new T.Object3D();
  const staticBark=treeBark.clone();staticBark.onBeforeCompile=()=>{};
@@ -387,7 +387,7 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
   wellMixer=new T.AnimationMixer(gltf.scene);
   wellAction=wellMixer.clipAction(clip).setLoop(T.LoopOnce,1);
   wellAction.clampWhenFinished=true;
-  wellMixer.addEventListener('finished',()=>{wellPlaying=false;if(state.innaffiatoio&&!state.water){state.water=true;fillNoticeUntil=performance.now()+3500;fillSplash=.8;dirty();}});
+  wellMixer.addEventListener('finished',()=>{wellPlaying=false;if(state.innaffiatoio&&state.waterAmount<100){state.water=true;state.waterAmount=100;fillNoticeUntil=performance.now()+3500;fillSplash=.8;dirty();}});
  },undefined,error=>console.warn('Pozzo non caricato',error));
  function playWell(){
   if(!wellAction||wellPlaying)return;
@@ -471,6 +471,7 @@ export function createCaretaker({T,scene,rig,mode,getViewCamera,maxAnisotropy=8,
  }
  function restore(saved){
   for(const key of Object.keys(state))state[key]=!!saved?.[key];
+  state.waterAmount=state.innaffiatoio?(Number.isFinite(saved?.waterAmount)?Math.max(0,Math.min(100,saved.waterAmount)):(saved?.water?100:0)):0;state.water=state.waterAmount>0;
   fillNoticeUntil=0;fillSplash=0;splash.visible=false;if(wellAction)wellAction.stop();wellPlaying=false;
   if(inside(rig.position.x,rig.position.z)&&rig.position.y>2.6){state.lanterna=true;state.fiammiferi=true;state.lit=true;}
   carriedLantern.visible=state.lanterna;
