@@ -8364,7 +8364,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:()=>{state.lit=true;dirty();}};
+ if(state.lanterna&&state.fiammiferi&&!state.lit)return {label:'Accendi la lanterna — E / grilletto VR / tocca',action:igniteLantern};
 
 
 
@@ -8780,7 +8780,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- let lanternVRHand=null;let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
+ function igniteLantern(){if(!state.lanterna||!state.fiammiferi||state.lit)return false;state.lit=true;setLanternStowed(false);dirty();return true;}let lanternVRHand=null;let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
 
 
 
@@ -9517,7 +9517,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,igniteLantern,setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 
 
 
