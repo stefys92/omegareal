@@ -8780,7 +8780,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
+ let lanternVRHand=null;let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
 
 
 
@@ -8828,7 +8828,8 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- function placeCarriedLantern(){const view=getViewCamera();if(!view)return;view.getWorldPosition(lanternHead);view.getWorldQuaternion(lanternQ);lanternDesired.set(.27,-.32,-.43).applyQuaternion(lanternQ).add(lanternHead);lanternDesired.y=T.MathUtils.clamp(lanternDesired.y,rig.position.y+.45,Math.max(rig.position.y+.65,lanternHead.y-.15));lanternSafe.copy(lanternHead);
+ function placeCarriedLantern(){const view=getViewCamera();if(!view)return;
+ if(lanternVRHand){lanternVRHand.getWorldPosition(lanternHead);lanternVRHand.getWorldQuaternion(lanternQ);lanternDesired.set(-.04,-.13,-.23).applyQuaternion(lanternQ).add(lanternHead);carriedLantern.scale.setScalar(.68);carriedLantern.position.copy(rig.worldToLocal(lanternDesired));rig.getWorldQuaternion(rigQ);const heading=new T.Vector3(0,0,-1).applyQuaternion(lanternQ);lanternQ.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(-heading.x,-heading.z));carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));return;}view.getWorldPosition(lanternHead);view.getWorldQuaternion(lanternQ);lanternDesired.set(.27,-.32,-.43).applyQuaternion(lanternQ).add(lanternHead);lanternDesired.y=T.MathUtils.clamp(lanternDesired.y,rig.position.y+.45,Math.max(rig.position.y+.65,lanternHead.y-.15));lanternSafe.copy(lanternHead);
 
 
 
@@ -9516,7 +9517,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 
 
 
