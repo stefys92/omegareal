@@ -8780,7 +8780,45 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- function igniteLantern(){if(!state.lanterna||!state.fiammiferi||state.lit)return false;state.lit=true;setLanternStowed(false);dirty();return true;}let lanternVRHand=null;let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
+ // V135: physical 3D ignition sequence in world space, no camera motion.
+ let ignitionElapsed=-1,matchVRHand=null;
+ const ignitionRig=new T.Group();scene.add(ignitionRig);ignitionRig.visible=false;
+ const ignitionBox=matchbox(T);ignitionRig.add(ignitionBox);
+ const ignitionMatch=new T.Group();ignitionRig.add(ignitionMatch);
+ const matchWood=new T.MeshStandardMaterial({color:0xd9b57d,roughness:.85});
+ const matchHead=new T.MeshStandardMaterial({color:0x9e3020,roughness:.8});
+ const stick=new T.Mesh(new T.CylinderGeometry(.0025,.0025,.075,8),matchWood);stick.rotation.z=Math.PI/2;stick.position.x=-.0375;ignitionMatch.add(stick);
+ const tip=new T.Mesh(new T.SphereGeometry(.0048,10,8),matchHead);ignitionMatch.add(tip);
+ const matchFlame=new T.Mesh(new T.SphereGeometry(1,12,10).scale(.009,.025,.009).translate(0,.021,0),flameMat);ignitionMatch.add(matchFlame);
+ const matchCore=new T.Mesh(new T.SphereGeometry(1,8,6).scale(.004,.012,.004).translate(0,.011,0),flameCore);ignitionMatch.add(matchCore);
+ const sparkGroup=new T.Group();ignitionMatch.add(sparkGroup);const sparkMat=new T.MeshBasicMaterial({color:0xffbc53,toneMapped:false});
+ for(let i=0;i<8;i++){const m=new T.Mesh(new T.SphereGeometry(.0018,5,4),sparkMat);sparkGroup.add(m);}
+ const matchWick=new T.Vector3(),matchStart=new T.Vector3(),matchStrike=new T.Vector3(),matchSide=new T.Vector3(),matchViewQ=new T.Quaternion(),matchHeadPos=new T.Vector3();
+ function igniteLantern(){if(!state.lanterna||!state.fiammiferi||state.lit||ignitionElapsed>=0)return false;setLanternStowed(false);ignitionElapsed=0;ignitionRig.visible=true;dirty();return true;}
+ function animateIgnition(dt,time){
+  if(ignitionElapsed<0)return;
+  ignitionElapsed+=dt;const t=ignitionElapsed;
+  const view=getViewCamera();if(!view)return;
+  view.getWorldQuaternion(matchViewQ);view.getWorldPosition(matchHeadPos);
+  carriedLantern.updateWorldMatrix(true,true);
+  carriedLantern.localToWorld(matchWick.set(0,.061,.012));
+  matchSide.set(.17,-.055,.16).applyQuaternion(matchViewQ);
+  matchStart.copy(matchWick).add(matchSide);
+  if(matchVRHand){matchVRHand.getWorldPosition(matchHeadPos);matchStart.lerp(matchHeadPos,.28);}
+  matchStrike.copy(matchStart).add(new T.Vector3(-.03,.01,0).applyQuaternion(matchViewQ));
+  ignitionBox.position.copy(matchStrike).add(new T.Vector3(0,-.045,.025).applyQuaternion(matchViewQ));ignitionBox.quaternion.copy(matchViewQ);ignitionBox.visible=t<1.10;
+  ignitionMatch.quaternion.copy(matchViewQ);
+  if(t<.55){ignitionMatch.position.copy(matchStart).add(new T.Vector3(.035-.10*T.MathUtils.smoothstep(t,.12,.55),.006,0).applyQuaternion(matchViewQ));}
+  else if(t<1.65){ignitionMatch.position.copy(matchStrike).lerp(matchWick,T.MathUtils.smoothstep(t,.72,1.65));}
+  else{ignitionMatch.position.copy(matchWick).lerp(matchStart,T.MathUtils.smoothstep(t,1.9,2.55));}
+  const burning=t>=.48&&t<2.35;matchFlame.visible=matchCore.visible=burning;matchFlame.scale.y=1+.13*Math.sin(time*.021);
+  sparkGroup.visible=t>=.40&&t<.62;
+  if(sparkGroup.visible){const u=(t-.40)/.22;for(let i=0;i<8;i++){const a=i*2.399;sparkGroup.children[i].position.set(Math.cos(a)*u*.065,u*.045,Math.sin(a)*u*.065);}}
+  if(t>=1.65&&!state.lit){state.lit=true;dirty();}
+  if(!state.lit&&burning){light.position.copy(ignitionMatch.position);light.intensity=.7+.15*Math.sin(time*.027);}
+  if(state.lit){light.intensity*=T.MathUtils.smoothstep(t,1.65,2.18);}
+  if(t>=2.65){ignitionElapsed=-1;ignitionRig.visible=false;dirty();}
+ }let lanternVRHand=null;let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
 
 
 
@@ -9101,7 +9139,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- let previousTime; function update(time){for(const m of glowMats.keys())m.material.emissiveIntensity=.55+.25*Math.sin(time*.006);const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);if(fillSplash>0&&wellBucket){fillSplash=Math.max(0,fillSplash-elapsed);wellBucket.getWorldPosition(splash.position);splash.visible=fillSplash>0;for(let i=0;i<splash.children.length;i++){const a=i*2.399,t=1-fillSplash/.8;splash.children[i].position.set(Math.cos(a)*(.12+t*.3),.15+.35*Math.sin(t*Math.PI)-t*.3,Math.sin(a)*(.12+t*.3));}}else splash.visible=false;wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const oldAngle=a.g.rotation.y,oldZ=a.g.position.z,wasTouching=panelBlocked(a,rig.position.x,rig.position.z);const blend=1-Math.exp(-(a.slide?4.8:3.2)*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);if(!a.slide&&!wasTouching&&panelBlocked(a,rig.position.x,rig.position.z)){a.g.rotation.y=oldAngle;a.g.position.z=oldZ;}}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-2.6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;bathClock.value=time/1000;bathLight.intensity=state.bathCandlesLit?9+.25*Math.sin(time*.009):0;for(const c of bathCandles){c.g.visible=state.bathCandlesLit;if(!c.g.visible)continue;c.f.scale.y=1+.09*Math.sin(time*.013+c.g.position.x);for(let i=0;i<c.smoke.length;i++){const p=c.smoke[i],t=(time*.00045+i/c.smoke.length)%1;p.position.set(Math.sin(t*5+i)*.035*t,.08+t*.32,Math.cos(t*4+i)*.025*t);p.scale.setScalar(.025+.085*t);p.material.opacity=.24*Math.sin(Math.PI*t);}}const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-4.8*elapsed));state.lensDrawer=lensCabinet.open;coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?1.5:0,1-Math.exp(-3.2*elapsed));carriedLantern.visible=state.lanterna&&!lanternStowed;if(carriedLantern.visible)placeCarriedLantern();lanternWorld.set(0,.085,0);carriedLantern.localToWorld(lanternWorld);light.position.copy(lanternWorld).lerp(lanternHead,.12);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit&&!lanternStowed?10+Math.sin(time*.008)*.45:0;for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='lente'||state.lensDrawer)&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
+ let previousTime; function update(time){for(const m of glowMats.keys())m.material.emissiveIntensity=.55+.25*Math.sin(time*.006);const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);if(fillSplash>0&&wellBucket){fillSplash=Math.max(0,fillSplash-elapsed);wellBucket.getWorldPosition(splash.position);splash.visible=fillSplash>0;for(let i=0;i<splash.children.length;i++){const a=i*2.399,t=1-fillSplash/.8;splash.children[i].position.set(Math.cos(a)*(.12+t*.3),.15+.35*Math.sin(t*Math.PI)-t*.3,Math.sin(a)*(.12+t*.3));}}else splash.visible=false;wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const oldAngle=a.g.rotation.y,oldZ=a.g.position.z,wasTouching=panelBlocked(a,rig.position.x,rig.position.z);const blend=1-Math.exp(-(a.slide?4.8:3.2)*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);if(!a.slide&&!wasTouching&&panelBlocked(a,rig.position.x,rig.position.z)){a.g.rotation.y=oldAngle;a.g.position.z=oldZ;}}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-2.6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;bathClock.value=time/1000;bathLight.intensity=state.bathCandlesLit?9+.25*Math.sin(time*.009):0;for(const c of bathCandles){c.g.visible=state.bathCandlesLit;if(!c.g.visible)continue;c.f.scale.y=1+.09*Math.sin(time*.013+c.g.position.x);for(let i=0;i<c.smoke.length;i++){const p=c.smoke[i],t=(time*.00045+i/c.smoke.length)%1;p.position.set(Math.sin(t*5+i)*.035*t,.08+t*.32,Math.cos(t*4+i)*.025*t);p.scale.setScalar(.025+.085*t);p.material.opacity=.24*Math.sin(Math.PI*t);}}const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-4.8*elapsed));state.lensDrawer=lensCabinet.open;coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?1.5:0,1-Math.exp(-3.2*elapsed));carriedLantern.visible=state.lanterna&&!lanternStowed;if(carriedLantern.visible)placeCarriedLantern();lanternWorld.set(0,.085,0);carriedLantern.localToWorld(lanternWorld);light.position.copy(lanternWorld).lerp(lanternHead,.12);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit&&!lanternStowed?10+Math.sin(time*.008)*.45:0;animateIgnition(elapsed,time);for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='lente'||state.lensDrawer)&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
 
 
 
@@ -9181,7 +9219,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- function restore(saved){
+ function restore(saved){ignitionElapsed=-1;ignitionRig.visible=false;
 
 
 
@@ -9517,7 +9555,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,igniteLantern,setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 
 
 
