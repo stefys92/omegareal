@@ -8793,7 +8793,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  const matchCore=new T.Mesh(new T.SphereGeometry(1,8,6).scale(.004,.012,.004).translate(0,.011,0),flameCore);ignitionMatch.add(matchCore);
  const sparkGroup=new T.Group();ignitionMatch.add(sparkGroup);const sparkMat=new T.MeshBasicMaterial({color:0xffbc53,toneMapped:false});
  for(let i=0;i<8;i++){const m=new T.Mesh(new T.SphereGeometry(.0018,5,4),sparkMat);sparkGroup.add(m);}
- const matchWick=new T.Vector3(),matchStart=new T.Vector3(),matchStrike=new T.Vector3(),matchSide=new T.Vector3(),matchViewQ=new T.Quaternion(),matchHeadPos=new T.Vector3();
+ const matchWick=new T.Vector3(),matchStart=new T.Vector3(),ignitionStrikePos=new T.Vector3(),matchSide=new T.Vector3(),matchViewQ=new T.Quaternion(),matchHeadPos=new T.Vector3();
  function igniteLantern(){if(!state.lanterna||!state.fiammiferi||state.lit||ignitionElapsed>=0)return false;setLanternStowed(false);ignitionElapsed=0;ignitionRig.visible=true;dirty();return true;}
  function animateIgnition(dt,time){
   if(ignitionElapsed<0)return;
@@ -8805,11 +8805,11 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   matchSide.set(.17,-.055,.16).applyQuaternion(matchViewQ);
   matchStart.copy(matchWick).add(matchSide);
   if(matchVRHand){matchVRHand.getWorldPosition(matchHeadPos);matchStart.lerp(matchHeadPos,.28);}
-  matchStrike.copy(matchStart).add(new T.Vector3(-.03,.01,0).applyQuaternion(matchViewQ));
-  ignitionBox.position.copy(matchStrike).add(new T.Vector3(0,-.045,.025).applyQuaternion(matchViewQ));ignitionBox.quaternion.copy(matchViewQ);ignitionBox.visible=t<1.10;
+  ignitionStrikePos.copy(matchStart).add(new T.Vector3(-.03,.01,0).applyQuaternion(matchViewQ));
+  ignitionBox.position.copy(ignitionStrikePos).add(new T.Vector3(0,-.045,.025).applyQuaternion(matchViewQ));ignitionBox.quaternion.copy(matchViewQ);ignitionBox.visible=t<1.10;
   ignitionMatch.quaternion.copy(matchViewQ);
   if(t<.55){ignitionMatch.position.copy(matchStart).add(new T.Vector3(.035-.10*T.MathUtils.smoothstep(t,.12,.55),.006,0).applyQuaternion(matchViewQ));}
-  else if(t<1.65){ignitionMatch.position.copy(matchStrike).lerp(matchWick,T.MathUtils.smoothstep(t,.72,1.65));}
+  else if(t<1.65){ignitionMatch.position.copy(ignitionStrikePos).lerp(matchWick,T.MathUtils.smoothstep(t,.72,1.65));}
   else{ignitionMatch.position.copy(matchWick).lerp(matchStart,T.MathUtils.smoothstep(t,1.9,2.55));}
   const burning=t>=.48&&t<2.35;matchFlame.visible=matchCore.visible=burning;matchFlame.scale.y=1+.13*Math.sin(time*.021);
   sparkGroup.visible=t>=.40&&t<.62;
