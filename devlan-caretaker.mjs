@@ -2271,7 +2271,22 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- for(const d of [-1,1]){part(house,box,mats.wood,hx+stairX+d*.84,2.44,hz+.4,.085,.085,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);for(let z=-1.65;z<2.66;z+=.45)local(upper,mats.wood,stairX+d*1.04,level+.45,z,.07,.9,.07);local(upper,mats.wood,stairX+d*1.04,level+.94,.40,.10,.10,4.5);}
+ // V124: continuous stair stringers, supported balustrade and finished landing edge.
+ for(const d of [-1,1]){
+  const railX=stairX+d*1.15;
+  part(house,box,mats.wood,hx+stairX+d*.78,1.42,hz+.4,.16,.28,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);
+  local(house,mats.wood,stairX+d*.78,.17,2.53,.22,.16,.25);
+  part(house,box,mats.wood,hx+stairX+d*.84,2.44,hz+.4,.085,.085,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);
+  local(upper,mats.wood,railX,level+.035,.40,.20,.07,4.5);
+  for(let i=0;i<=10;i++)local(upper,mats.wood,railX,level+.49,2.65-i*.45,.09,.84,.09);
+  local(upper,mats.wood,railX,level+.94,.40,.13,.10,4.5);
+  local(upper,mats.wood,railX,level+.49,2.70,.16,.98,.16);
+  local(upper,mats.wood,railX,level+.49,-1.85,.16,.98,.16);
+ }
+ local(house,mats.wood,stairX,.10,2.53,1.8,.20,.24);
+ local(upper,mats.wood,stairX,level-.09,2.71,2.2,.18,.12);
+ local(upper,mats.wood,stairX,level+.035,2.76,2.30,.07,.20);
+ for(let i=1;i<5;i++)local(upper,mats.wood,stairX-1.15+i*.46,level+.49,2.76,.09,.84,.09);
 
 
 
@@ -2287,7 +2302,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
- local(upper,mats.wood,stairX,level+.94,2.70,2.08,.10,.10);
+ local(upper,mats.wood,stairX,level+.94,2.73,2.43,.10,.13);
 
 
 
