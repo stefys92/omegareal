@@ -1,4 +1,4 @@
-// V72 — physical leather inventory, procedural meshes, no external model dependency.
+// V125 — rotating, normalized three-dimensional VR inventory.
 export function createBackpack(T){
  const root=new T.Group();root.name='Zaino in cuoio 3D';root.visible=false;
  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const c=canvas.getContext('2d');c.fillStyle='#63402a';c.fillRect(0,0,256,256);let seed=72;const rnd=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<18000;i++){const x=rnd()*256,y=rnd()*256;c.fillStyle=rnd()>.5?'rgba(0,0,0,.12)':'rgba(235,192,132,.09)';c.fillRect(x,y,1+rnd()*3,1+rnd()*2);}const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
@@ -20,6 +20,12 @@ export function createBackpack(T){
  lining.emissive.setHex(0x241914);lining.emissiveIntensity=.45;
  const miniIron=new T.MeshBasicMaterial({color:0x777d80}),miniGold=new T.MeshBasicMaterial({color:0xc2a16a}),miniWood=new T.MeshBasicMaterial({color:0x79502d}),miniRed=new T.MeshBasicMaterial({color:0x92352a}),miniCloth=new T.MeshBasicMaterial({color:0xb6a18b}),miniGlass=new T.MeshBasicMaterial({color:0xb9c9b8,transparent:true,opacity:.32,depthWrite:false}),miniWax=new T.MeshBasicMaterial({color:0xf3d9a1});
  const miniature={chiave:key};
+ const bronze=new T.MeshStandardMaterial({color:0xb28b4f,metalness:.65,roughness:.36,emissive:0x59401c,emissiveIntensity:.42});
+ const darkMetal=new T.MeshStandardMaterial({color:0x586165,metalness:.7,roughness:.43,emissive:0x44494a,emissiveIntensity:.35});
+ const paper=new T.MeshStandardMaterial({color:0xc9ae76,roughness:.86,emissive:0x755b31,emissiveIntensity:.3});
+ const gem=new T.MeshStandardMaterial({color:0x39b98b,metalness:.25,roughness:.24,emissive:0x165f44,emissiveIntensity:.6});
+ const fabric=new T.MeshStandardMaterial({color:0xb29b72,roughness:1,emissive:0x675133,emissiveIntensity:.4});
+ const blue=new T.MeshStandardMaterial({color:0x487f92,metalness:.25,roughness:.3,emissive:0x294a57,emissiveIntensity:.5});
  const part=(g,m,x,y,z,p)=>mesh(g,m,x,y,z,p);
  const rod=(a,b,r,m,p)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A);const o=part(new T.CylinderGeometry(r,r,v.length(),8),m,...A.clone().add(B).multiplyScalar(.5).toArray(),p);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());return o;};
  function mini(id,index,build){const g=new T.Group();slots[index].add(g);g.position.z=.105;build(g);g.visible=false;miniature[id]=g;return g;}
@@ -29,10 +35,27 @@ export function createBackpack(T){
  mini('straccio',4,g=>{for(let i=0;i<4;i++){const o=box(0,-.035+i*.021,0,.086,.022,.035,miniCloth,g);o.rotation.z=(i%2?.13:-.13);}});
  mini('lente',6,g=>{part(new T.TorusGeometry(.029,.004,6,20),miniGold,0,.025,0,g);rod([0,-.004,0],[0,-.056,0],.006,miniGold,g);});
  mini('innaffiatoio',5,g=>{part(new T.CylinderGeometry(.033,.039,.068,10),miniIron,0,-.012,0,g);rod([.025,-.025,0],[.064,.035,0],.009,miniIron,g);part(new T.CylinderGeometry(.012,.008,.015,8),miniGold,.066,.038,0,g).rotation.z=-.55;const h=part(new T.TorusGeometry(.034,.005,6,14,Math.PI),miniIron,0,.020,0,g);h.rotation.z=Math.PI/2;});
+ // Additional physical props, never flat icon planes.
+ mini('pozione',0,g=>{part(new T.SphereGeometry(.034,18,12),blue,0,-.015,0,g).scale.y=1.12;part(new T.CylinderGeometry(.013,.019,.042,12),blue,0,.032,0,g);part(new T.CylinderGeometry(.016,.015,.017,12),miniWood,0,.057,0,g);});
+ mini('croce-spezzata',0,g=>{box(0,-.014,0,.018,.10,.018,miniWood,g);box(-.013,.028,0,.066,.018,.018,miniWood,g);box(.033,.037,0,.025,.018,.018,bronze,g).rotation.z=.22;});
+ mini('mappa',0,g=>{const m=box(0,0,0,.083,.093,.009,paper,g);m.rotation.z=.13;for(const x of [-.043,.043])part(new T.CylinderGeometry(.008,.008,.10,12),paper,x,0,0,g);for(let i=0;i<4;i++)box(0,-.027+i*.016,.006,.054,.002,.001,miniWood,g).rotation.z=.12;});
+ mini('libro',0,g=>{box(0,0,0,.073,.102,.035,paper,g);for(const z of [-.02,.02])box(0,0,z,.083,.11,.008,miniRed,g);box(-.04,0,0,.013,.11,.046,miniWood,g);box(0,0,.025,.035,.045,.003,bronze,g);});
+ mini('medaglione',0,g=>{part(new T.CylinderGeometry(.035,.035,.012,24),bronze,0,0,0,g).rotation.x=Math.PI/2;part(new T.SphereGeometry(.023,16,10),gem,0,0,.008,g).scale.z=.3;part(new T.TorusGeometry(.012,.004,8,16),bronze,0,.045,0,g);});
+ mini('amuleto',0,g=>{part(new T.OctahedronGeometry(.034),gem,0,-.008,0,g).scale.y=1.3;part(new T.TorusGeometry(.015,.004,8,16),bronze,0,.045,0,g);});
+ mini('lettera',0,g=>{box(0,0,0,.094,.068,.015,paper,g);for(const d of [-1,1])rod([d*.046,.033,.01],[0,-.006,.01],.002,miniWood,g);part(new T.CylinderGeometry(.012,.012,.005,16),miniRed,0,-.005,.014,g).rotation.x=Math.PI/2;});
+ mini('fiori-secchi',0,g=>{for(let i=0;i<5;i++){const x=(i-2)*.012;rod([0,-.05,0],[x,.045,Math.sin(i)*.012],.0025,miniWood,g);part(new T.SphereGeometry(.012,8,6),miniRed,x,.045,Math.sin(i)*.012,g).scale.y=.55;}});
+ mini('anello',0,g=>{part(new T.TorusGeometry(.027,.008,12,32),bronze,0,-.012,0,g);part(new T.CylinderGeometry(.016,.021,.012,12),bronze,0,.018,0,g);part(new T.OctahedronGeometry(.019),gem,0,.033,0,g);});
+ mini('cristallo',0,g=>{for(let i=0;i<3;i++){const o=part(new T.OctahedronGeometry(.025),i===1?gem:blue,(i-1)*.025,0,0,g);o.scale.y=1.7+i*.22;o.rotation.z=(i-1)*.2;}});
+ // Material depth without adding inventory-only lights or compiling shaders on opening.
+ for(const g of Object.values(miniature)){g.traverse(o=>{if(!o.isMesh)return;if(o.material===miniIron)o.material=darkMetal;else if(o.material===miniGold||o.material===gold)o.material=bronze;else if(o.material===miniCloth)o.material=fabric;});}
+ function normalize(g){const parent=g.parent;parent?.remove(g);const pos=g.position.clone();g.position.set(0,0,0);g.rotation.set(0,0,0);g.scale.setScalar(1);const b=new T.Box3().setFromObject(g),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());g.worldToLocal(center);for(const ch of g.children)ch.position.sub(center);g.scale.setScalar(.105/Math.max(size.x,size.y,size.z,.001));g.position.copy(pos);parent?.add(g);}
+ for(const g of Object.values(miniature))normalize(g);
+ // Load the same textured bolt cutters as the world, once, in the background.
+ import('three/addons/loaders/GLTFLoader.js').then(({GLTFLoader})=>new GLTFLoader().load(new URL('../models/Meshy_AI_Rusty_bolt_cutters_20260430_texture.glb',import.meta.url).href,asset=>{const g=miniature.tenaglie;const model=asset.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});while(g.children.length)g.remove(g.children[0]);g.add(model);normalize(g);},undefined,()=>{})).catch(()=>{});
  const ownedIds=new Set();let previousIds='';
- function setOwned(ids){const signature=ids.join('|');if(signature===previousIds)return;previousIds=signature;ownedIds.clear();for(const id of ids)ownedIds.add(id);}
+ function setOwned(ids){const signature=ids.join('|');if(signature===previousIds)return;previousIds=signature;ownedIds.clear();for(const id of ids)ownedIds.add(id);for(const [i,id] of ids.slice(0,8).entries()){const g=miniature[id];if(g){slots[i].add(g);g.position.set(0,0,.105);}}}
  function warm(on){root.visible=on;for(const m of Object.values(miniature))m.visible=on;}
 
- let openness=0,last='',time=0;function update(open,ids=[]){const now=performance.now(),dt=time?Math.min(.08,(now-time)/1000):.016;time=now;openness=T.MathUtils.lerp(openness,open?1:0,1-Math.exp(-dt*12));root.visible=open||openness>.035;root.scale.setScalar(.78+.22*openness);lid.rotation.x=-openness*1.9;setOwned(ids);for(const [id,m] of Object.entries(miniature)){m.visible=ownedIds.has(id);if(root.visible&&m.visible)m.rotation.y=now*.0012;}key.scale.setScalar(.78);const count=ownedIds.size;const text=count>0?`${count} oggett${count===1?'o':'i'} nello zaino`:'Zaino vuoto';if(text!==last){last=text;labelCtx.clearRect(0,0,512,128);labelCtx.fillStyle='#20120ded';labelCtx.fillRect(5,5,502,118);labelCtx.strokeStyle='#c19a60';labelCtx.lineWidth=4;labelCtx.strokeRect(5,5,502,118);labelCtx.textAlign='center';labelCtx.fillStyle='#f0d7a2';labelCtx.font='32px Georgia';labelCtx.fillText(text,256,49);labelCtx.font='23px sans-serif';labelCtx.fillText('X / Y · Chiudi zaino',256,91);labelTex.needsUpdate=true;}}
+ let openness=0,last='',time=0;function update(open,ids=[]){const now=performance.now(),dt=time?Math.min(.08,(now-time)/1000):.016;time=now;openness=T.MathUtils.lerp(openness,open?1:0,1-Math.exp(-dt*12));root.visible=open||openness>.035;root.scale.setScalar(.78+.22*openness);lid.rotation.x=-openness*1.9;setOwned(ids);for(const [id,m] of Object.entries(miniature)){m.visible=ids.slice(0,8).includes(id);if(root.visible&&m.visible){m.rotation.y=now*.00085;m.rotation.x=.14;}}const count=ownedIds.size;const text=count>0?`${count} oggett${count===1?'o':'i'} nello zaino`:'Zaino vuoto';if(text!==last){last=text;labelCtx.clearRect(0,0,512,128);labelCtx.fillStyle='#20120ded';labelCtx.fillRect(5,5,502,118);labelCtx.strokeStyle='#c19a60';labelCtx.lineWidth=4;labelCtx.strokeRect(5,5,502,118);labelCtx.textAlign='center';labelCtx.fillStyle='#f0d7a2';labelCtx.font='32px Georgia';labelCtx.fillText(text,256,49);labelCtx.font='23px sans-serif';labelCtx.fillText('X / Y · Chiudi zaino',256,91);labelTex.needsUpdate=true;}}
  return {root,update,warm};
 }
