@@ -679,7 +679,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   wellMixer.addEventListener('finished',()=>{wellPlaying=false;if(state.innaffiatoio&&state.waterAmount<100){state.water=true;state.waterAmount=100;fillNoticeUntil=performance.now()+3500;fillSplash=.8;dirty();}});
  },undefined,error=>console.warn('Pozzo non caricato',error));
  function playWell(){
-  if(!wellAction||wellPlaying)return;
+  if(!wellAction||wellPlaying||!state.innaffiatoio||state.waterAmount>=100)return;
   wellPlaying=true;
   wellAction.reset().play();
  }
@@ -774,7 +774,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  if(performance.now()<fillNoticeUntil)return {label:'Hai riempito l’innaffiatoio'};
  if(!below&&wellBucket&&wellAction&&!wellPlaying&&wellModel.visible&&Math.hypot(x-wellPos.x,z-wellPos.z)<4){
    const hit=aim([wellBucket],4);const bounds=new T.Box3().setFromObject(wellBucket).expandByScalar(.18);const point=ray.ray.intersectBox(bounds,new T.Vector3());
-   if(hit||(point&&point.distanceTo(ray.ray.origin)<4))return {object:wellBucket,range:4,hitPadding:.18,yellow:true,label:'Cala il secchio — E / grilletto VR / tocca',action:playWell};
+   if(hit||(point&&point.distanceTo(ray.ray.origin)<4))return {object:wellBucket,range:4,hitPadding:.18,yellow:true,showRay:true,label:!state.innaffiatoio?'Manca l’innaffiatoio':state.waterAmount>=100?'Innaffiatoio già pieno':'Cala il secchio — E / grilletto VR / tocca',action:state.innaffiatoio&&state.waterAmount<100?playWell:null};
  }
  if(near(hx-5.45,drawer.position.z,0,2.0)&&aim([drawer],2.7))return {object:drawer,label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / clic',action:()=>{state.drawer=!state.drawer;dirty();}};
  if(!below&&!state.tenaglie&&state.lit&&y>2.6&&near(hx-5.25,hz-3.46,level,1.9)&&moving.some(a=>a.label==='armadio'&&a.x<hx&&a.open&&Math.abs(a.g.rotation.y)>.7)){return {object:items.tenaglie.g,label:'Raccogli le tenaglie — E / grilletto VR / tocca',action:()=>{state.tenaglie=true;items.tenaglie.g.visible=false;dirty();}};}
