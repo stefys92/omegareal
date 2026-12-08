@@ -115,7 +115,7 @@ body.mobile-ui #inventory-close{right:8px!important;top:-44px!important;width:44
 
 
 
-</style></head><body><section id="villa-boot" aria-label="Caricamento del gioco"><div class="boot-panel"><div class="chapter">CAPITOLO IV · V133</div><h1>LA VILLA DI SANGUE</h1><h2>Il cimitero perduto</h2><div class="boot-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="villa-boot-bar"></div></div><div id="villa-boot-pct">0%</div><div id="villa-boot-status" aria-live="polite">Caricamento dei moduli</div><button id="villa-boot-audio" type="button">♪ Attiva musica</button><button id="villa-boot-vr" type="button" hidden>Entra nel visore VR</button><button id="villa-boot-retry" type="button" hidden>Riprova</button></div></section><audio id="villa-menu-track" src="./musica/il-richiamo-della-notte.mp3" loop preload="auto" playsinline></audio><script>(()=>{const a=document.getElementById('villa-menu-track'),b=document.getElementById('villa-boot-audio'),retry=document.getElementById('villa-boot-retry');let s={music:.82,musicOff:false};try{Object.assign(s,JSON.parse(localStorage.getItem('villa4-settings')||'{}'));}catch{}function unlock(){if(window.__villaBootAudioOwned||s.musicOff)return;window.__villaMenuAudioUnlocked=true;a.volume=Math.max(0,Math.min(1,Number(s.music)||0))*.75;a.play().then(()=>{b.hidden=true;}).catch(()=>{b.hidden=false;});}b.addEventListener('click',unlock);document.addEventListener('pointerdown',unlock,{capture:true});retry.addEventListener('click',()=>location.reload());function fail(){const boot=document.getElementById('villa-boot');if(!boot.hidden){document.getElementById('villa-boot-status').textContent='Avvio interrotto. Riprova a caricare il gioco.';retry.hidden=false;}}window.addEventListener('error',e=>{if(e instanceof ErrorEvent||e.target?.tagName==='SCRIPT')fail();},true);window.addEventListener('unhandledrejection',fail);})();</script><div id="hud"><b>La Villa di Sangue 4 · V133</b><br><small>WASD / frecce · Maiusc per correre · trascina per guardare<br>Touch: joystick + trascina lo schermo<br>VR: sinistra cammina · destra ruota<br>Seconda cripta: avvicinati al cancello per aprirlo<br>Inventario: I / Zaino / X sinistro · B/Y: menu</small><br><span id="stats"></span></div><div id="touchpad" aria-label="Joystick movimento"><div id="stick"></div></div><audio id="soundtrack" src="./assets/audio/music/ambient.mp3" loop preload="auto" playsinline></audio><script type="module">
+</style></head><body><section id="villa-boot" aria-label="Caricamento del gioco"><div class="boot-panel"><div class="chapter">CAPITOLO IV · V134</div><h1>LA VILLA DI SANGUE</h1><h2>Il cimitero perduto</h2><div class="boot-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="villa-boot-bar"></div></div><div id="villa-boot-pct">0%</div><div id="villa-boot-status" aria-live="polite">Caricamento dei moduli</div><button id="villa-boot-audio" type="button">♪ Attiva musica</button><button id="villa-boot-vr" type="button" hidden>Entra nel visore VR</button><button id="villa-boot-retry" type="button" hidden>Riprova</button></div></section><audio id="villa-menu-track" src="./musica/il-richiamo-della-notte.mp3" loop preload="auto" playsinline></audio><script>(()=>{const a=document.getElementById('villa-menu-track'),b=document.getElementById('villa-boot-audio'),retry=document.getElementById('villa-boot-retry');let s={music:.82,musicOff:false};try{Object.assign(s,JSON.parse(localStorage.getItem('villa4-settings')||'{}'));}catch{}function unlock(){if(window.__villaBootAudioOwned||s.musicOff)return;window.__villaMenuAudioUnlocked=true;a.volume=Math.max(0,Math.min(1,Number(s.music)||0))*.75;a.play().then(()=>{b.hidden=true;}).catch(()=>{b.hidden=false;});}b.addEventListener('click',unlock);document.addEventListener('pointerdown',unlock,{capture:true});retry.addEventListener('click',()=>location.reload());function fail(){const boot=document.getElementById('villa-boot');if(!boot.hidden){document.getElementById('villa-boot-status').textContent='Avvio interrotto. Riprova a caricare il gioco.';retry.hidden=false;}}window.addEventListener('error',e=>{if(e instanceof ErrorEvent||e.target?.tagName==='SCRIPT')fail();},true);window.addEventListener('unhandledrejection',fail);})();</script><div id="hud"><b>La Villa di Sangue 4 · V134</b><br><small>WASD / frecce · Maiusc per correre · trascina per guardare<br>Touch: joystick + trascina lo schermo<br>VR: sinistra cammina · destra ruota<br>Seconda cripta: avvicinati al cancello per aprirlo<br>Inventario: I / Zaino / X sinistro · B/Y: menu</small><br><span id="stats"></span></div><div id="touchpad" aria-label="Joystick movimento"><div id="stick"></div></div><audio id="soundtrack" src="./assets/audio/music/ambient.mp3" loop preload="auto" playsinline></audio><script type="module">
 
 
 
@@ -124,7 +124,7 @@ body.mobile-ui #inventory-close{right:8px!important;top:-44px!important;width:44
 
 
 
-import {createBackpack} from './assets/menu/backpack.js?v=133';
+import {createBackpack} from './assets/menu/backpack.js?v=134';
 
 
 
@@ -133,7 +133,7 @@ import {createBackpack} from './assets/menu/backpack.js?v=133';
 
 
 
-import {createVillaMenu} from './assets/menu/menu.js?v=133';
+import {createVillaMenu} from './assets/menu/menu.js?v=134';
 
 
 
@@ -169,7 +169,7 @@ import {configureCaretakerMaterial} from './devlan-caretaker-quality.mjs?v=120.1
 
 
 
-import {createCaretaker} from './devlan-caretaker.mjs?v=133';
+import {createCaretaker} from './devlan-caretaker.mjs?v=134';
 
 
 
@@ -6246,7 +6246,7 @@ const xrCleanCanvas=document.createElement('canvas');xrCleanCanvas.width=512;xrC
 
 function stowCleaningItem(){lensRaised=false;heldCleaningItem=null;invDirty=true;}function stowVRItem(){if(!renderer.xr.isPresenting){if(heldCleaningItem)stowCleaningItem();else if(caretaker.state.lanterna&&!caretaker.isLanternStowed())caretaker.setLanternStowed(true);return;}if(heldCleaningItem){lastVRItem=heldCleaningItem;stowCleaningItem();return;}if(lastVRItem&&lastVRItem!=='lanterna'&&caretaker.state[lastVRItem])selectCleaningItem(lastVRItem);}
 function toggleVRLantern(){if(caretaker.state.lanterna){caretaker.setLanternStowed(!caretaker.isLanternStowed());invDirty=true;}}
-function selectCleaningItem(id){if(id==='lanterna'&&caretaker.state.lanterna){if(!renderer.xr.isPresenting){heldCleaningItem=null;lensRaised=false;}caretaker.setLanternStowed(false);invOpen=false;invDirty=true;return;}if(!['innaffiatoio','straccio','lente'].includes(id)||!caretaker.state[id])return;if(renderer.xr.isPresenting){lastVRItem=id;heldCleaningItem=id;}else heldCleaningItem=heldCleaningItem===id?null:id;lensRaised=false;invOpen=false;invDirty=true;}
+function selectCleaningItem(id){if(id==='fiammiferi'){if(caretaker.igniteLantern()){invOpen=false;backpack3D.root.visible=false;invDirty=true;}return;}if(id==='lanterna'&&caretaker.state.lanterna){if(!renderer.xr.isPresenting){heldCleaningItem=null;lensRaised=false;}caretaker.setLanternStowed(false);invOpen=false;invDirty=true;return;}if(!['innaffiatoio','straccio','lente'].includes(id)||!caretaker.state[id])return;if(renderer.xr.isPresenting){lastVRItem=id;heldCleaningItem=id;}else heldCleaningItem=heldCleaningItem===id?null:id;lensRaised=false;invOpen=false;invDirty=true;}
 
 
 
