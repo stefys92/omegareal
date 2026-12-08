@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {boltCutters,matchbox} from './devlan-pickups.mjs?v=102';
 
 
@@ -3367,6 +3368,28 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
 
 
 
+ // DevLAN: merge static imported fixtures by shared material, preserving UVs, normals and transforms.
+ function batchBathAsset(root){
+  root.updateWorldMatrix(true,true);
+  const inverse=root.matrixWorld.clone().invert(),bins=new Map(),sources=[];
+  root.traverse(o=>{
+   if(!o.isMesh||o.isSkinnedMesh||o.isInstancedMesh||!o.visible||o.morphTargetInfluences?.length||Array.isArray(o.material)||o.material.transparent||o.material.transmission>0)return;
+   const g=o.geometry;if(!g.attributes.position||!g.attributes.normal)return;
+   const key=o.material.uuid+'|'+Object.keys(g.attributes).sort().join(',')+'|'+o.castShadow+'|'+o.receiveShadow;
+   if(!bins.has(key))bins.set(key,[]);bins.get(key).push(o);
+  });
+  let before=0,after=0;
+  for(const list of bins.values()){
+   if(list.length<2)continue;
+   const copies=list.map(o=>{const g=o.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld));return g;});
+   let mergedGeo;try{mergedGeo=mergeGeometries(copies,false);}catch(e){console.warn('DevLAN bagno: batch skipped',e);}
+   copies.forEach(g=>g.dispose());if(!mergedGeo)continue;
+   mergedGeo.computeBoundingBox();mergedGeo.computeBoundingSphere();
+   const m=new T.Mesh(mergedGeo,list[0].material);m.name='DevLAN-bagno-'+list[0].material.name;m.castShadow=list[0].castShadow;m.receiveShadow=list[0].receiveShadow;m.matrixAutoUpdate=false;m.updateMatrix();root.add(m);
+   for(const o of list){o.removeFromParent();}before+=list.length;after++;
+  }
+  console.info('DevLAN bagno: mesh statiche raggruppate',before,'→',after,root.name);
+ }
  // Bathroom: rounded enamel rim, claw feet and exposed pipework.
 
 
@@ -3397,6 +3420,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   tub.position.set(hx+4.84,0,hz-3.10);
   tub.rotation.y=Math.PI/2;
   house.add(tub);
+  batchBathAsset(tub);
   fallbackTub.visible=false;
  },undefined,()=>console.warn('Vasca Blender indisponibile'));
  // Panelling and moulding stop at the edge of the rear and side walls.
@@ -3451,7 +3475,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
    else if(/^(Cornicesagomata|Volutadellacimasa|Braccioricurvodelcandeliere|Piattellotornito)/.test(key))node.position.x+=.34;
   }
   fittings.position.set(hx,0,hz);
-  house.add(fittings);
+  house.add(fittings);batchBathAsset(fittings);
  });
 
 
