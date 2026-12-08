@@ -10,30 +10,39 @@ export function createVillaMenu({T,renderer,scene,rig,mode,version,experience,re
  function vrPlace(){vrAnchor=true;}
  const menuPos=new T.Vector3(),menuForward=new T.Vector3(),menuQ=new T.Quaternion();
  state.render=camera=>{if(!renderer.xr.isPresenting){hidePointers();panel.visible=false;experience.renderMenu(camera,null,false);return;}camera.updateWorldMatrix(true,false);renderer.xr.updateCamera(camera);const view=renderer.xr.getCamera();if(vrAnchor){view.getWorldPosition(menuPos);view.getWorldDirection(menuForward);view.getWorldQuaternion(menuQ);panel.position.copy(menuPos).addScaledVector(menuForward,2.2);panel.quaternion.copy(menuQ);vrAnchor=false;}panel.visible=true;updatePointers();renderer.render(scene,camera);};
- // V137 — shared illustrated Quest Touch controller reference, drawn at native resolution.
+ // V138 — ringless Quest 3 Touch Plus guide in cemetery gothic style.
  const controlCanvas=document.createElement('canvas');controlCanvas.width=768;controlCanvas.height=480;const cc=controlCanvas.getContext('2d');
  function drawControls(){
-  cc.clearRect(0,0,768,480);const bg=cc.createLinearGradient(0,0,0,480);bg.addColorStop(0,'#1a222b');bg.addColorStop(1,'#10151c');cc.fillStyle=bg;cc.fillRect(0,0,768,480);
-  function card(x,title,subtitle){cc.fillStyle='#242c36';cc.beginPath();cc.roundRect(x,8,364,458,16);cc.fill();cc.strokeStyle='#8c7655';cc.lineWidth=1.5;cc.stroke();cc.textAlign='center';cc.fillStyle='#f0d8ad';cc.font='bold 23px Georgia';cc.fillText(title,x+182,38);cc.font='17px sans-serif';cc.fillStyle='#aebdcc';cc.fillText(subtitle,x+182,62);}
+  const w=768,h=480;cc.clearRect(0,0,w,h);
+  const bg=cc.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#14283e');bg.addColorStop(.55,'#0b111c');bg.addColorStop(1,'#080606');cc.fillStyle=bg;cc.fillRect(0,0,w,h);
+  const moon=cc.createRadialGradient(660,65,8,660,65,85);moon.addColorStop(0,'#d9eaff');moon.addColorStop(.35,'#83a3c5');moon.addColorStop(1,'#233c5900');cc.fillStyle=moon;cc.fillRect(570,0,180,160);
+  cc.fillStyle='#d5e4ee';cc.beginPath();cc.arc(660,65,28,0,Math.PI*2);cc.fill();
+  // Cemetery silhouette, fog, wet stone and aged gilded frame.
+  for(let i=0;i<16;i++){const x=i*52+12,y=275+Math.sin(i*2.7)*24;cc.fillStyle=i%2?'#10131c':'#19232d';cc.fillRect(x,y,22,150);cc.beginPath();cc.arc(x+11,y,11,Math.PI,0);cc.fill();if(i%3===0){cc.fillRect(x+8,y-42,6,40);cc.fillRect(x-2,y-31,26,6);}}
+  cc.fillStyle='#10141d';cc.fillRect(320,135,128,220);cc.beginPath();cc.moveTo(300,140);cc.lineTo(384,80);cc.lineTo(468,140);cc.closePath();cc.fill();cc.fillRect(379,47,10,40);cc.fillRect(367,58,34,8);cc.fillStyle='#06090e';cc.fillRect(367,203,34,150);
+  for(let i=0;i<10;i++){const yy=260+i*17;const f=cc.createLinearGradient(0,yy,768,yy);f.addColorStop(0,'#89a8bd00');f.addColorStop(.5,'#89a8bd18');f.addColorStop(1,'#89a8bd00');cc.fillStyle=f;cc.fillRect(0,yy,768,10);}
+  let seed=137;const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  cc.strokeStyle='#a5b8c315';cc.lineWidth=1;for(let i=0;i<150;i++){const x=rnd()*w,y=rnd()*h;cc.beginPath();cc.moveTo(x,y);cc.lineTo(x-3,y+12);cc.stroke();}
+  const gold=cc.createLinearGradient(0,0,0,480);gold.addColorStop(0,'#fff0b0');gold.addColorStop(.25,'#96602c');gold.addColorStop(.6,'#ebc481');gold.addColorStop(1,'#775020');
+  cc.strokeStyle=gold;cc.lineWidth=3;cc.strokeRect(5,5,758,470);cc.lineWidth=1;cc.strokeRect(11,11,746,458);
+  for(const [x,y,sx,sy] of [[14,14,1,1],[754,14,-1,1],[14,466,1,-1],[754,466,-1,-1]]){cc.save();cc.translate(x,y);cc.scale(sx,sy);cc.strokeStyle='#d9ad64';cc.lineWidth=2;for(let i=0;i<3;i++){cc.beginPath();cc.moveTo(0,38+i*7);cc.bezierCurveTo(35,5,4,36,44+i*9,0);cc.stroke();}cc.restore();}
+  function plaque(x,y,ww,hh,t){const g=cc.createLinearGradient(0,y,0,y+hh);g.addColorStop(0,'#681b20');g.addColorStop(.5,'#35090f');g.addColorStop(1,'#14080b');cc.fillStyle=g;cc.beginPath();cc.roundRect(x,y,ww,hh,5);cc.fill();cc.strokeStyle=gold;cc.lineWidth=2;cc.stroke();cc.fillStyle='#ffe2a3';cc.textAlign='center';cc.font='bold 22px Georgia';cc.fillText(t,x+ww/2,y+hh*.72);}
+  plaque(30,18,340,36,'CONTROLLER SINISTRO');plaque(398,18,340,36,'CONTROLLER DESTRO');
   function controller(x,y,right){
-   cc.save();cc.translate(x,y);
-   const shell=cc.createLinearGradient(-57,0,57,100);shell.addColorStop(0,'#d7dce0');shell.addColorStop(.4,'#f8f6f0');shell.addColorStop(1,'#8e98a3');
-   cc.fillStyle=shell;cc.strokeStyle='#707c89';cc.lineWidth=2;cc.beginPath();cc.moveTo(-49,31);cc.bezierCurveTo(-78,-10,-44,-61,0,-59);cc.bezierCurveTo(53,-62,75,-13,49,32);cc.bezierCurveTo(37,49,31,76,23,126);cc.quadraticCurveTo(17,154,-9,153);cc.quadraticCurveTo(-36,150,-30,116);cc.lineTo(-27,62);cc.quadraticCurveTo(-28,46,-49,31);cc.closePath();cc.fill();cc.stroke();
-   cc.fillStyle='#303945';cc.beginPath();cc.ellipse(0,-10,52,43,0,0,Math.PI*2);cc.fill();cc.strokeStyle='#11151c';cc.lineWidth=2;cc.stroke();
-   const sx=right?18:-18;cc.fillStyle='#14191f';cc.beginPath();cc.arc(sx,-16,19,0,Math.PI*2);cc.fill();cc.strokeStyle='#8e9ba8';cc.lineWidth=2;cc.stroke();cc.fillStyle='#404a55';cc.beginPath();cc.arc(sx,-16,13,0,Math.PI*2);cc.fill();
-   function button(px,py,t){cc.fillStyle='#161c23';cc.beginPath();cc.arc(px,py,12,0,Math.PI*2);cc.fill();cc.strokeStyle='#6b7580';cc.lineWidth=1;cc.stroke();cc.fillStyle='#f0f2f4';cc.font='bold 11px sans-serif';cc.textAlign='center';cc.fillText(t,px,py+4);}
+   cc.save();cc.translate(x,y);cc.shadowColor='#f3a342';cc.shadowBlur=15;
+   const body=cc.createLinearGradient(-58,-35,55,115);body.addColorStop(0,'#a8a5a1');body.addColorStop(.28,'#fff6df');body.addColorStop(.5,'#e1d8ce');body.addColorStop(1,'#66616a');cc.fillStyle=body;cc.strokeStyle='#d7aa69';cc.lineWidth=2;cc.beginPath();cc.moveTo(-50,30);cc.bezierCurveTo(-75,-11,-47,-62,0,-59);cc.bezierCurveTo(56,-62,75,-13,49,32);cc.bezierCurveTo(37,49,31,76,23,126);cc.quadraticCurveTo(17,154,-9,153);cc.quadraticCurveTo(-36,150,-30,116);cc.lineTo(-27,62);cc.quadraticCurveTo(-28,46,-50,30);cc.closePath();cc.fill();cc.stroke();cc.shadowBlur=0;
+   const face=cc.createRadialGradient(-12,-27,4,0,-10,57);face.addColorStop(0,'#454a50');face.addColorStop(1,'#080b10');cc.fillStyle=face;cc.beginPath();cc.ellipse(0,-10,52,43,0,0,Math.PI*2);cc.fill();cc.strokeStyle='#67656b';cc.stroke();
+   const sx=right?18:-18;cc.fillStyle='#0a0c10';cc.beginPath();cc.arc(sx,-16,19,0,Math.PI*2);cc.fill();const stick=cc.createRadialGradient(sx-4,-20,1,sx,-16,14);stick.addColorStop(0,'#5b6065');stick.addColorStop(1,'#111419');cc.fillStyle=stick;cc.beginPath();cc.arc(sx,-16,13,0,Math.PI*2);cc.fill();cc.strokeStyle='#a6a0a0';cc.lineWidth=1;cc.stroke();
+   function button(px,py,t){cc.fillStyle='#11151b';cc.beginPath();cc.arc(px,py,12,0,Math.PI*2);cc.fill();cc.strokeStyle='#81817e';cc.stroke();cc.fillStyle='#f6eadb';cc.font='bold 12px sans-serif';cc.textAlign='center';cc.fillText(t,px,py+4);}
    button(-sx,-35,right?'B':'Y');button(-sx*1.65,-9,right?'A':'X');
-   cc.fillStyle='#111922';cc.beginPath();cc.roundRect(right?29:-46,53,17,45,7);cc.fill();cc.strokeStyle='#8e9ba8';cc.stroke();
-   cc.fillStyle='#6c7682';cc.beginPath();cc.roundRect(right?-58:43,-1,15,37,5);cc.fill();cc.strokeStyle='#b8c0c6';cc.stroke();
-   function mark(n,px,py){cc.fillStyle='#ddac63';cc.beginPath();cc.arc(px,py,11,0,Math.PI*2);cc.fill();cc.fillStyle='#21180f';cc.font='bold 12px sans-serif';cc.textAlign='center';cc.fillText(n,px,py+4);}
-   mark(1,sx,-16);mark(2,-sx*1.65,-9);mark(3,-sx,-35);mark(4,right?45:-45,76);mark(5,right?-58:58,20);
-   cc.restore();
+   cc.fillStyle='#aaa49e';cc.beginPath();cc.roundRect(right?29:-46,53,17,45,7);cc.fill();cc.strokeStyle='#e3c18c';cc.stroke();cc.fillStyle='#7d7a76';cc.beginPath();cc.roundRect(right?-58:43,-1,15,37,5);cc.fill();cc.stroke();
+   function mark(n,px,py){cc.shadowColor='#f5b64e';cc.shadowBlur=9;cc.strokeStyle='#f5c46e';cc.lineWidth=2;cc.beginPath();cc.arc(px,py,12,0,Math.PI*2);cc.stroke();cc.shadowBlur=0;cc.fillStyle='#2e160b';cc.beginPath();cc.arc(px+13,py-12,9,0,Math.PI*2);cc.fill();cc.stroke();cc.fillStyle='#ffe4a3';cc.font='bold 11px sans-serif';cc.textAlign='center';cc.fillText(n,px+13,py-8);}
+   mark(1,sx,-16);mark(2,-sx*1.65,-9);mark(3,-sx,-35);mark(4,right?45:-45,76);mark(5,right?-58:58,20);cc.restore();
   }
-  function line(x,y,n,label){cc.fillStyle='#ddac63';cc.beginPath();cc.arc(x+14,y-6,10,0,Math.PI*2);cc.fill();cc.fillStyle='#20180f';cc.textAlign='center';cc.font='bold 12px sans-serif';cc.fillText(n,x+14,y-2);cc.textAlign='left';cc.fillStyle='#f0e5d3';cc.font='19px sans-serif';cc.fillText(label,x+32,y);}
-  card(12,'CONTROLLER SINISTRO','Movimento e illuminazione');card(392,'CONTROLLER DESTRO','Interazione e strumenti');
-  controller(194,143,false);controller(574,143,true);
-  ['Levetta · cammina','X · apri / chiudi zaino','Y · menu','Grip · lanterna','Trigger · interagisci'].forEach((t,i)=>line(34,322+i*28,i+1,t));
-  ['Levetta · ruota la visuale','A · non assegnato','B · menu','Grip · prendi / riponi','Trigger · usa / seleziona'].forEach((t,i)=>line(414,322+i*28,i+1,t));
+  controller(194,124,false);controller(574,124,true);
+  function line(x,y,n,label){cc.fillStyle='#100b0bdf';cc.beginPath();cc.roundRect(x,y-20,326,25,4);cc.fill();cc.strokeStyle='#8c6135';cc.lineWidth=.8;cc.stroke();cc.fillStyle='#dcae62';cc.beginPath();cc.arc(x+14,y-7,9,0,Math.PI*2);cc.fill();cc.fillStyle='#241408';cc.textAlign='center';cc.font='bold 11px sans-serif';cc.fillText(n,x+14,y-3);cc.textAlign='left';cc.fillStyle='#ffe1ae';cc.font='19px Georgia';cc.fillText(label,x+31,y);}
+  ['Levetta · cammina','X · apri / chiudi zaino','Y · menu','Grip · lanterna','Trigger · interagisci'].forEach((t,i)=>line(30,326+i*28,i+1,t));
+  ['Levetta · ruota la visuale','A · non assegnato','B · menu','Grip · prendi / riponi','Trigger · usa / seleziona'].forEach((t,i)=>line(412,326+i*28,i+1,t));
  }
  drawControls();
  function drawVRControls(){ctx.fillStyle='#f0d8ad';ctx.textAlign='center';ctx.font='bold 29px Georgia';ctx.fillText('CONFIGURAZIONE VR',384,149);ctx.drawImage(controlCanvas,30,165,708,442);ctx.fillStyle=vrChoice===0?'#781e1e':'#262126';ctx.beginPath();ctx.roundRect(100,635,568,58,9);ctx.fill();ctx.strokeStyle='#c1a477';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#f0dfc4';ctx.font='28px Georgia';ctx.fillText('← Indietro',384,672);ctx.font='19px sans-serif';ctx.fillText('Un solo raycast destro · lanterna indipendente',384,728);tex.needsUpdate=true;}
