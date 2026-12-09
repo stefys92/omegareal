@@ -12,7 +12,7 @@ if(m.type==='create'||m.type==='join'){
 const name=typeof m.name==='string'?m.name.trim().slice(0,24):'';if(!name||!['male','female'].includes(m.character))return error('Profilo non valido');
 let r;if(m.type==='create'){let code;do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));r={code,host:s.id,started:false,players:new Map()};rooms.set(code,r);}else{r=rooms.get(String(m.code||'').toUpperCase());if(!r||r.started||r.players.size>=4)return error('Stanza inesistente, piena o già avviata');}
 leave(s);s.room=r;r.players.set(s.id,{id:s.id,name,character:m.character,socket:s,lastPose:0});send(s,{type:'welcome',id:s.id});roster(r);return;}
-const r=s.room;if(!r)return;if(m.type==='leave'){leave(s);return;}if(m.type==='start'&&r.host===s.id&&!r.started){r.started=true;broadcast(r,{type:'start'});roster(r);return;}
+const r=s.room;if(!r)return;if(m.type==='leave'){leave(s);return;}if(m.type==='start'&&r.host===s.id&&!r.started){if(r.players.size<2)return error('Servono almeno due giocatori');r.started=true;broadcast(r,{type:'start'});roster(r);return;}
 if(m.type==='pose'&&r.started){const p=r.players.get(s.id),now=Date.now();if(now-p.lastPose<45)return;const v=m.p;if(!Array.isArray(v)||v.length!==3||!v.every(n=>Number.isFinite(n)&&Math.abs(n)<500)||!Number.isFinite(m.yaw))return;p.lastPose=now;for(const peer of r.players.values())if(peer.id!==s.id)send(peer.socket,{type:'pose',id:s.id,p:v,yaw:m.yaw});}
 });});
 const timer=setInterval(()=>{for(const s of wss.clients){if(!s.alive){s.terminate();continue;}s.alive=false;s.ping();}},30000);wss.on('close',()=>clearInterval(timer));
