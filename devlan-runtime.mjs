@@ -34,7 +34,22 @@ export function attachDevLan(renderer, { maxPixelRatio }) {
   };
   applyScale(1);
   const budget = createFrameBudget(applyScale);
+  const animationTracks = new Map();
+  function addAnimation(name, callback) {
+    if (animationTracks.has(name)) throw new Error('Duplicate DevLAN animation: '+name);
+    animationTracks.set(name, callback);
+    return () => animationTracks.delete(name);
+  }
+  function animate(names, time, delta) {
+    const dt = Math.min(0.05, Math.max(0, Number.isFinite(delta) ? delta : 0));
+    for (const name of names) {
+      const callback = animationTracks.get(name);
+      if (callback) callback(time, dt);
+    }
+  }
   return {
+    addAnimation,
+    animate,
     update(delta) {
       budget.update(delta, !document.hidden && !renderer.xr.isPresenting);
     },
