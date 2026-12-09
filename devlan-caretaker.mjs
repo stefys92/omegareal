@@ -14,7 +14,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  const staticBark=treeBark.clone();staticBark.onBeforeCompile=()=>{};
  const mats=materials, colliders=[],trees=[],batches=new Map(),items={}, cellarSolids=[]; const playerRadius=.22;
  // Metric UVs: preserve texel scale on each face instead of stretching a unit cube.
- const metricCache=new Map(),metricGeometries=new WeakSet(),treeLods=[];let lastTreeLod=-Infinity;const lodCenter=new T.Vector3();
+ const metricCache=new Map(),metricGeometries=new WeakSet(),treeLods=[],occlusionStatic=[];let lastTreeLod=-Infinity;const lodCenter=new T.Vector3();
  const tileSizes=new Map([[mats.wall,1.55],[mats.damp,1.55],[mats.floor,1.65],[mats.wood,.95],[mats.stone,1.25],[mats.roof,1.5],[mats.iron,.65],[mats.cloth,.85],[mats.carriage,1.4],[mats.velvet,.85]]);
  function metricBox(w,h,d,tile,x=0,y=0,z=0){const key=[w,h,d,tile,x,y,z].join('/');if(metricCache.has(key))return metricCache.get(key);const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv,n=g.attributes.normal;for(let i=0;i<uv.count;i++){const pos=g.attributes.position,px=pos.getX(i)+x,py=pos.getY(i)+y,pz=pos.getZ(i)+z;
  const nx=n.getX(i),ny=n.getY(i),nz=n.getZ(i);
@@ -60,7 +60,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   const camera=getViewCamera();
   if(controller){controller.updateWorldMatrix(true,false);ray.setFromXRController(controller);}
   else{if(!camera.isArrayCamera)camera.updateWorldMatrix(true,false);if(camera.isArrayCamera){ray.set(camera.getWorldPosition(new T.Vector3()),camera.getWorldDirection(new T.Vector3()));}else ray.setFromCamera(aimCenter,camera);}
-  const nearby=objects.filter(object=>{object.getWorldPosition(aimObjectPos);return aimObjectPos.distanceToSquared(ray.ray.origin)<(max+2.5)**2;});for(const object of nearby)object.updateWorldMatrix(true,true);
+  const nearby=objects.filter(object=>{for(let p=object;p;p=p.parent)if(!p.visible)return false;object.getWorldPosition(aimObjectPos);return aimObjectPos.distanceToSquared(ray.ray.origin)<(max+2.5)**2;});for(const object of nearby)object.updateWorldMatrix(true,true);
   ray.far=max;
   return ray.intersectObjects(nearby,true)[0]||null;
  }
@@ -70,7 +70,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  function cabinet(parent,x,y,z,w,h,d){const t=.045;for(const sign of [-1,1])local(parent,mats.wood,x+sign*(w-t)/2,y+h/2,z,t,h,d);for(const yy of [t/2,h-t/2])local(parent,mats.wood,x,y+yy,z,w-2*t,t,d);local(parent,mats.wood,x,y+h/2,z-d/2+t/2,w,h,t);colliders.push({x:hx+x,z:hz+z,w:w/2,d:d/2,floor:y});const dh=Math.min(.30,h*.38),dw=w-2*t-.014,dd=d-.09;local(parent,mats.wood,x,y+(h-dh)/2,z+d/2+.006,w-.035,h-dh-.045,.045);local(parent,mats.wood,x,y+h-dh-.025,z,w-2*t,.045,d-.045);const g=new T.Group();g.position.set(hx+x,y+h-dh/2-.025,hz+z);parent.add(g);const piece=(mat,px,py,pz,ww,hh,depth)=>mesh(g,metricBox(ww,hh,depth,tileSizes.get(mat)||1.2),mat,px,py,pz);piece(mats.wood,0,-dh/2+.025,0,dw,.045,dd);for(const side of [-1,1])piece(mats.wood,side*(dw-.035)/2,0,0,.035,dh-.055,dd);piece(mats.wood,0,0,-dd/2+.018,dw,dh-.055,.035);piece(mats.wood,0,0,d/2+.02,w-.035,dh-.022,.045);piece(mats.iron,0,0,d/2+.065,Math.min(.18,w*.36),.035,.06);const a={g,x:hx+x,y:y+h-dh/2-.025,z:hz+z,w,d,h:dh,label:'cassetto del mobile',slide:true,travel:Math.min(.32,d*.65),open:false};moving.push(a);movingTargets.push(g);}
  const canopyLeaf=leafGeo.clone().translate(0,.5,0);
  canopyLeaf.name='caretaker-canopy-leaf';
- function part(parent,geo,mat,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){if(geo===box&&tileSizes.has(mat)){geo=metricBox(sx,sy,sz,tileSizes.get(mat));sx=sy=sz=1;}const forestDetail=geo===canopyLeaf||geo===leafGeo||treeGeos.includes(geo);const cell=parent===outside&&forestDetail?`${Math.floor(x/14)},${Math.floor(z/14)}`:parent.name==='DevLAN-cellar'?`${Math.floor(x/8)},${Math.floor(z/8)}`:'';const key=parent.uuid+geo.uuid+mat.uuid+cell;let b=batches.get(key);if(!b){b={parent,geo,mat,cell,matrices:[]};batches.set(key,b);}dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.matrices.push(dummy.matrix.clone());}
+ function part(parent,geo,mat,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){if(geo===box&&tileSizes.has(mat)){geo=metricBox(sx,sy,sz,tileSizes.get(mat));sx=sy=sz=1;}const forestDetail=geo===canopyLeaf||geo===leafGeo||treeGeos.includes(geo);const cell=parent===outside&&forestDetail?`${Math.floor(x/10)},${Math.floor(z/10)}`:parent.name==='DevLAN-cellar'?`${Math.floor(x/8)},${Math.floor(z/8)}`:(parent===house||parent===upper)&&mat!==facadeMaterial&&mat!==mats.wall&&mat!==mats.damp?`room:${x<hx-2.65?'L':x>hx+2.65?'R':'C'}:${z<hz-2?'back':'front'}`:'';const key=parent.uuid+geo.uuid+mat.uuid+cell;let b=batches.get(key);if(!b){b={parent,geo,mat,cell,matrices:[]};batches.set(key,b);}dummy.position.set(x,y,z);dummy.rotation.set(rx,ry,rz);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();b.matrices.push(dummy.matrix.clone());}
  // Index the actual architectural boxes before they are merged for rendering.
  const lampCells=new Map(),cellSize=2;
  function registerLampBox(parent,x,y,z,w,h,d){
@@ -213,7 +213,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   const x=hx-1.80,z=hz-3.68;
   desk.position.set(x,.04,z);house.add(desk);
   house.updateWorldMatrix(true,true);
-  house.attach(slide);
+  house.attach(slide);batchBathAsset(desk);registerOcclusion(desk);
   moving.push({g:slide,x:slide.position.x,y:slide.position.y,z:slide.position.z,
    w:.92,h:.14,d:.31,label:'cassetto dello scrittoio',slide:true,travel:.26,open:false});
   movingTargets.push(slide);
@@ -307,7 +307,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   tub.position.set(hx+4.84,0,hz-3.10);
   tub.rotation.y=Math.PI/2;
   house.add(tub);
-  batchBathAsset(tub);
+  batchBathAsset(tub);registerOcclusion(tub);
   fallbackTub.visible=false;
  },undefined,()=>console.warn('Vasca Blender indisponibile'));
  // Panelling and moulding stop at the edge of the rear and side walls.
@@ -362,7 +362,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
    else if(/^(Cornicesagomata|Volutadellacimasa|Braccioricurvodelcandeliere|Piattellotornito)/.test(key))node.position.x+=.34;
   }
   fittings.position.set(hx,0,hz);
-  house.add(fittings);batchBathAsset(fittings);
+  house.add(fittings);batchBathAsset(fittings);registerOcclusion(fittings);
  });
  
  // Bedrooms: rounded pillows, bedposts, wardrobe moulding and hardware.
@@ -422,11 +422,11 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   });
   bed.position.set(hx-5.25,level,hz-.65);
   rightBed.position.set(hx+5.25,level,hz-.65);
-  upper.add(bed,rightBed);
+  upper.add(bed,rightBed);batchBathAsset(bed);batchBathAsset(rightBed);registerOcclusion(bed);registerOcclusion(rightBed);
   for(const a of moving){
    if(a.g.parent!==upper||a.label!=='armadio')continue;
    const face=door.clone(true);face.position.set(0,0,0);
-   a.g.clear();a.g.add(face);a.openRotation=-Math.PI*.56;
+   a.g.clear();a.g.add(face);batchBathAsset(face);a.openRotation=-Math.PI*.56;
   }
  });
  // Interior finish: shallow wall-mounted details and folded curtains, away from doors.
@@ -685,11 +685,63 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  }
  function panelBlocked(a,x,z){const angle=a.g.rotation.y,dx=x-a.g.position.x,dz=z-a.g.position.z,lx=Math.cos(angle)*dx-Math.sin(angle)*dz,lz=Math.sin(angle)*dx+Math.cos(angle)*dz;const gapX=lx-T.MathUtils.clamp(lx,a.slide?-a.w/2:0,a.slide?a.w/2:a.w),gapZ=Math.max(0,Math.abs(lz)-a.d/2);return gapX*gapX+gapZ*gapZ<playerRadius*playerRadius&&rig.position.y<a.y+a.h/2&&rig.position.y+1.6>a.y-a.h/2;}
  function undergroundBlocked(x,z){if(nearRamp(x)&&z>=ramp.lip-playerRadius&&z<=ramp.lip+playerRadius)return false;const r=playerRadius;return ![[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.707,r*.707],[-r*.707,r*.707],[r*.707,-r*.707],[-r*.707,-r*.707]].every(([a,b])=>inZone(x+a,z+b))||cellarSolids.some(c=>Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)||moving.some(a=>a.cellar&&panelBlocked(a,x,z));}
+ 
+ // DevLAN conservative room occlusion: an entire static object's AABB must lie
+ // behind the same opaque wall segment. Never hide partial door/window views.
+ function registerOcclusion(object){
+  object.updateWorldMatrix(true,true);
+  const bounds=new T.Box3().setFromObject(object);
+  if(bounds.isEmpty())return;
+  const min=bounds.min,max=bounds.max,corners=[];
+  for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z])corners.push([x,y,z]);
+  occlusionStatic.push({object,corners,bounds});
+ }
+ const occluders=[];
+ function wallOccluder(axis,plane,u0,u1,v0,v1){
+  const u=(axis+1)%3,v=(axis+2)%3;occluders.push({axis,plane,u,v,u0:u0+.08,u1:u1-.08,v0:v0+.08,v1:v1-.08});
+ }
+ // X planes: u=Y, v=Z. Ground partitions and upstairs bedroom walls.
+ wallOccluder(0,hx-2.65,0,3,hz-4,hz-.10);
+ wallOccluder(0,hx-2.65,0,3,hz+3.30,hz+4);
+ wallOccluder(0,hx+2.65,0,3,hz-4,hz+2.70);
+ for(const x of [hx-2.65,hx+2.65])wallOccluder(0,x,3,6,hz-2.05,hz+3.85);
+ // Exterior side walls and back wall have no openings in their main spans.
+ for(const x of [hx-7,hx+7])wallOccluder(0,x,0,6,hz-3.85,hz+3.85);
+ // Z plane: u=X, v=Y. Rear wall and solid front piers between openings.
+ wallOccluder(2,hz-4,hx-6.85,hx+6.85,0,6);
+ for(const [lo,hi] of [[-6.85,-5.75],[-4.05,-1.15],[1.15,4.05],[5.75,6.85]])wallOccluder(2,hz+4,hx+lo,hx+hi,0,6);
+ // Y plane: u=Z, v=X. The upper floor has a real stair opening.
+ for(const [lo,hi] of [[-7,.38],[2.58,7]])wallOccluder(1,level-.09,hz-3.95,hz+3.95,hx+lo,hx+hi);
+ wallOccluder(1,level-.09,hz-4,hz-1.85,hx+.38,hx+2.58);
+ wallOccluder(1,level-.09,hz+2.65,hz+4,hx+.38,hx+2.58);
+ const occlusionEye=new T.Vector3(),occlusionLast=new T.Vector3(Infinity,Infinity,Infinity);
+ let occlusionAt=-Infinity,occlusionHidden=0;
+ function updateRoomOcclusion(time){
+  const view=getViewCamera();if(!view)return;view.getWorldPosition(occlusionEye);
+  if(time-occlusionAt<100&&occlusionEye.distanceToSquared(occlusionLast)<.0225)return;
+  occlusionAt=time;occlusionLast.copy(occlusionEye);
+  const eye=[occlusionEye.x,occlusionEye.y,occlusionEye.z];
+  const near=eye[0]>hx-12&&eye[0]<hx+12&&eye[2]>hz-10&&eye[2]<hz+10;
+  occlusionHidden=0;
+  for(const e of occlusionStatic){
+   let hidden=false;
+   if(near)for(const w of occluders){
+    const from=eye[w.axis]-w.plane;if(Math.abs(from)<.18)continue;
+    const edge=from>0?e.bounds.max.getComponent(w.axis):e.bounds.min.getComponent(w.axis);
+    if((edge-w.plane)*Math.sign(from)>-.18)continue;
+    let covered=true;
+    for(const c of e.corners){const t=from/(eye[w.axis]-c[w.axis]);if(t<=0||t>=1){covered=false;break;}const u=eye[w.u]+(c[w.u]-eye[w.u])*t,v=eye[w.v]+(c[w.v]-eye[w.v])*t;if(u<w.u0||u>w.u1||v<w.v0||v>w.v1){covered=false;break;}}
+    if(covered){hidden=true;break;}
+   }
+   e.object.visible=!hidden;if(hidden)occlusionHidden++;
+  }
+ }
+
  // DevLAN static batching: retain normals and UVs, index vertices, bound each exterior/cellar sector separately.
  const merged=new Map();const v=new T.Vector3(),n=new T.Vector3(),nm=new T.Matrix3();
- for(const [key,b] of batches){if(!metricGeometries.has(b.geo))continue;const k=b.parent.uuid+b.mat.uuid+b.cell;let out=merged.get(k);if(!out){out={parent:b.parent,mat:b.mat,pos:[],norm:[],uv:[],index:[]};merged.set(k,out);}const g=b.geo;for(const matrix of b.matrices){const base=out.pos.length/3;nm.getNormalMatrix(matrix);for(let i=0;i<g.attributes.position.count;i++){v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);n.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();out.pos.push(v.x,v.y,v.z);out.norm.push(n.x,n.y,n.z);out.uv.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i));}for(let i=0;i<g.index.count;i++)out.index.push(base+g.index.getX(i));}batches.delete(key);}
- for(const b of merged.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setIndex(b.index);g.computeBoundingBox();g.computeBoundingSphere();const m=new T.Mesh(g,b.mat);m.receiveShadow=b.mat===facadeMaterial&&mode==='pc';m.matrixAutoUpdate=false;m.updateMatrix();b.parent.add(m);}
- for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;if(b.mat===ivy&&mode==='pc'){m.castShadow=true;m.receiveShadow=true;}m.computeBoundingBox();m.computeBoundingSphere();m.matrixAutoUpdate=false;m.updateMatrix();b.parent.add(m);if(b.geo.userData.lowGeometry){m.name='DevLAN caretaker tree batch';treeLods.push({m,high:b.geo,low:b.geo.userData.lowGeometry,center:m.boundingSphere.center.clone()});}}
+ for(const [key,b] of batches){if(!metricGeometries.has(b.geo))continue;const k=b.parent.uuid+b.mat.uuid+b.cell;let out=merged.get(k);if(!out){out={parent:b.parent,mat:b.mat,cell:b.cell,pos:[],norm:[],uv:[],index:[]};merged.set(k,out);}const g=b.geo;for(const matrix of b.matrices){const base=out.pos.length/3;nm.getNormalMatrix(matrix);for(let i=0;i<g.attributes.position.count;i++){v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(matrix);n.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();out.pos.push(v.x,v.y,v.z);out.norm.push(n.x,n.y,n.z);out.uv.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i));}for(let i=0;i<g.index.count;i++)out.index.push(base+g.index.getX(i));}batches.delete(key);}
+ for(const b of merged.values()){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(b.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(b.norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));g.setIndex(b.index);g.computeBoundingBox();g.computeBoundingSphere();const m=new T.Mesh(g,b.mat);m.receiveShadow=b.mat===facadeMaterial&&mode==='pc';m.matrixAutoUpdate=false;m.updateMatrix();m.name='DevLAN '+(b.parent===upper?'upper':b.parent===house?'house':'static')+' '+(b.cell||'shell')+' '+(b.mat.name||b.mat.id);b.parent.add(m);if(b.parent===house||b.parent===upper||b.parent===outside)registerOcclusion(m);}
+ for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;if(b.mat===ivy&&mode==='pc'){m.castShadow=true;m.receiveShadow=true;}m.computeBoundingBox();m.computeBoundingSphere();m.matrixAutoUpdate=false;m.updateMatrix();m.name='DevLAN '+(b.parent===upper?'upper':b.parent===house?'house':'static')+' '+(b.cell||'shell')+' '+(b.mat.name||b.mat.id);b.parent.add(m);if(b.parent===house||b.parent===upper||b.parent===outside)registerOcclusion(m);if(b.geo.userData.lowGeometry){m.name='DevLAN caretaker tree batch';treeLods.push({m,high:b.geo,low:b.geo.userData.lowGeometry,center:m.boundingSphere.center.clone()});}}
  merged.clear();batches.clear();
  // DevLan portable light: reuse a single shadow-free point light across PC, mobile and VR.
  const lanternLightProfile={intensity:30,range:11,flicker:1.0};
@@ -708,7 +760,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   const door=kit.getObjectByName('AntaBugnata');
   const drawerFace=kit.getObjectByName('FronteCassetto');
   if(!table||!door||!drawerFace)return;
-  kitchenTable.clear();table.position.set(0,0,0);kitchenTable.add(table);batchBathAsset(table);
+  kitchenTable.clear();table.position.set(0,0,0);kitchenTable.add(table);batchBathAsset(table);registerOcclusion(kitchenTable);
   function applyFront(parent,prototype,x,y,z,w,h,depth=1){
    const face=prototype.clone(true);
    face.position.set(x,y,z);face.scale.set(w/.62,h/(prototype===door?.82:.26),depth);
@@ -860,7 +912,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   lanternSafe.copy(lanternProbe);
  }
  const clearance=lanternSafe.distanceTo(lanternHead);carriedLantern.scale.setScalar(.68*T.MathUtils.smoothstep(clearance,.16,.43));carriedLantern.position.copy(rig.worldToLocal(lanternSafe));rig.getWorldQuaternion(rigQ);const heading=new T.Vector3(0,0,-1).applyQuaternion(lanternQ);lanternQ.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(-heading.x,-heading.z));carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));}
- let previousTime; function update(time){if(time-lastTreeLod>400){lastTreeLod=time;for(const e of treeLods){lodCenter.copy(e.center);e.m.localToWorld(lodCenter);const d=lodCenter.distanceTo(rig.position);const geo=d>24?e.low:d<19?e.high:e.m.geometry;if(geo!==e.m.geometry){e.m.geometry=geo;e.m.computeBoundingSphere();}}}for(const entry of glowMats.values())for(const mat of entry.clones)mat.emissiveIntensity=1.15+.18*Math.sin(time*.006);const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);if(fillSplash>0&&wellBucket){fillSplash=Math.max(0,fillSplash-elapsed);wellBucket.getWorldPosition(splash.position);splash.visible=fillSplash>0;for(let i=0;i<splash.count;i++){const a=i*2.399,t=1-fillSplash/.8;splashDummy.position.set(Math.cos(a)*(.12+t*.3),.15+.35*Math.sin(t*Math.PI)-t*.3,Math.sin(a)*(.12+t*.3));splashDummy.updateMatrix();splash.setMatrixAt(i,splashDummy.matrix);}splash.instanceMatrix.needsUpdate=true;}else splash.visible=false;wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const oldAngle=a.g.rotation.y,oldZ=a.g.position.z,wasTouching=panelBlocked(a,rig.position.x,rig.position.z);const blend=1-Math.exp(-(a.slide?4.8:3.2)*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);if(!a.slide&&!wasTouching&&panelBlocked(a,rig.position.x,rig.position.z)){a.g.rotation.y=oldAngle;a.g.position.z=oldZ;}}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-2.6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;bathClock.value=time/1000;bathLight.intensity=state.bathCandlesLit?9+.25*Math.sin(time*.009):0;for(const c of bathCandles){c.g.visible=state.bathCandlesLit;if(!c.g.visible)continue;c.f.scale.y=1+.09*Math.sin(time*.013+c.g.position.x);for(let i=0;i<c.smoke.length;i++){const p=c.smoke[i],t=(time*.00045+i/c.smoke.length)%1;p.position.set(Math.sin(t*5+i)*.035*t,.08+t*.32,Math.cos(t*4+i)*.025*t);p.scale.setScalar(.025+.085*t);p.material.opacity=.24*Math.sin(Math.PI*t);}}const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-4.8*elapsed));state.lensDrawer=lensCabinet.open;coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?1.5:0,1-Math.exp(-3.2*elapsed));carriedLantern.visible=state.lanterna&&!lanternStowed;if(carriedLantern.visible)placeCarriedLantern();lanternWorld.set(0,.085,0);carriedLantern.localToWorld(lanternWorld);light.position.copy(lanternWorld).lerp(lanternHead,.12);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit&&!lanternStowed?lanternLightProfile.intensity+Math.sin(time*.008)*lanternLightProfile.flicker:0;lanternGlass.emissiveIntensity=state.lit&&!lanternStowed?1.15+.09*Math.sin(time*.008):0;animateIgnition(elapsed,time);for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='lente'||state.lensDrawer)&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
+ let previousTime; function update(time){updateRoomOcclusion(time);if(time-lastTreeLod>400){lastTreeLod=time;for(const e of treeLods){lodCenter.copy(e.center);e.m.localToWorld(lodCenter);const d=lodCenter.distanceTo(rig.position);const geo=d>24?e.low:d<19?e.high:e.m.geometry;if(geo!==e.m.geometry){e.m.geometry=geo;e.m.computeBoundingSphere();}}}for(const entry of glowMats.values())for(const mat of entry.clones)mat.emissiveIntensity=1.15+.18*Math.sin(time*.006);const elapsed=previousTime===undefined?1/60:Math.max(0,Math.min(.1,(time-previousTime)/1000));previousTime=time;if(wellPlaying)wellMixer.update(elapsed);if(fillSplash>0&&wellBucket){fillSplash=Math.max(0,fillSplash-elapsed);wellBucket.getWorldPosition(splash.position);splash.visible=fillSplash>0;for(let i=0;i<splash.count;i++){const a=i*2.399,t=1-fillSplash/.8;splashDummy.position.set(Math.cos(a)*(.12+t*.3),.15+.35*Math.sin(t*Math.PI)-t*.3,Math.sin(a)*(.12+t*.3));splashDummy.updateMatrix();splash.setMatrixAt(i,splashDummy.matrix);}splash.instanceMatrix.needsUpdate=true;}else splash.visible=false;wellModel.visible=Math.hypot(rig.position.x-wellPos.x,rig.position.z-wellPos.z)<26;for(const a of moving){const goal=a.slide?a.z+(a.open?a.travel:0):(a.open?(a.openRotation??-1.5):(a.baseRotation??0));if(Math.abs((a.slide?a.g.position.z:a.g.rotation.y)-goal)<.0005)continue;const oldAngle=a.g.rotation.y,oldZ=a.g.position.z,wasTouching=panelBlocked(a,rig.position.x,rig.position.z);const blend=1-Math.exp(-(a.slide?4.8:3.2)*elapsed);if(a.slide){a.g.position.z=T.MathUtils.lerp(a.g.position.z,a.z+(a.open?a.travel:0),blend);}else a.g.rotation.y=T.MathUtils.lerp(a.g.rotation.y,a.open?(a.openRotation??-1.5):(a.baseRotation??0),blend);if(!a.slide&&!wasTouching&&panelBlocked(a,rig.position.x,rig.position.z)){a.g.rotation.y=oldAngle;a.g.position.z=oldZ;}}if(rugOpen&&rugProgress<1)setRugProgress(Math.min(1,rugProgress+elapsed*2.4));hatch.rotation.x=T.MathUtils.lerp(hatch.rotation.x,hatchOpen?-1.48:0,1-Math.exp(-2.6*elapsed));cellar.visible=below||hatchOpen;updateCellarLights(time);flameClock.value=time/1000;bathClock.value=time/1000;bathLight.intensity=state.bathCandlesLit?9+.25*Math.sin(time*.009):0;for(const c of bathCandles){c.g.visible=state.bathCandlesLit;if(!c.g.visible)continue;c.f.scale.y=1+.09*Math.sin(time*.013+c.g.position.x);for(let i=0;i<c.smoke.length;i++){const p=c.smoke[i],t=(time*.00045+i/c.smoke.length)%1;p.position.set(Math.sin(t*5+i)*.035*t,.08+t*.32,Math.cos(t*4+i)*.025*t);p.scale.setScalar(.025+.085*t);p.material.opacity=.24*Math.sin(Math.PI*t);}}const {x,y,z}=rig.position;const showSurface=!below||withinRamp(x,z);approach.visible=showSurface;outside.visible=showSurface&&x>12;house.visible=showSurface&&x>22;upper.visible=showSurface&&x>22;const nearHouse=Math.hypot(x-hx,z-hz)<12; const fade=1-Math.exp(-5*elapsed),lower=1-T.MathUtils.smoothstep(y,.65,2.85);kitchenLight.intensity=T.MathUtils.lerp(kitchenLight.intensity,nearHouse?18*lower:0,fade);entryLight.intensity=T.MathUtils.lerp(entryLight.intensity,nearHouse?8*lower:0,fade);porchLight.intensity=T.MathUtils.lerp(porchLight.intensity,nearHouse?12:0,fade);drawer.position.z=T.MathUtils.lerp(drawer.position.z,hz-2.77+(state.drawer?.54:0),1-Math.exp(-4.8*elapsed));state.lensDrawer=lensCabinet.open;coachDoor.rotation.y=T.MathUtils.lerp(coachDoor.rotation.y,state.coachOpen?1.5:0,1-Math.exp(-3.2*elapsed));carriedLantern.visible=state.lanterna&&!lanternStowed;if(carriedLantern.visible)placeCarriedLantern();lanternWorld.set(0,.085,0);carriedLantern.localToWorld(lanternWorld);light.position.copy(lanternWorld).lerp(lanternHead,.12);for(const f of flames){f.flame.visible=f.core.visible=state.lit&&f.g===carriedLantern;f.flame.scale.y=1*(1+.12*Math.sin(time*.015));}light.intensity=state.lit&&!lanternStowed?lanternLightProfile.intensity+Math.sin(time*.008)*lanternLightProfile.flicker:0;lanternGlass.emissiveIntensity=state.lit&&!lanternStowed?1.15+.09*Math.sin(time*.008):0;animateIgnition(elapsed,time);for(const [id,it] of Object.entries(items))it.g.visible=!state[id]&&x>20&&(id!=='lente'||state.lensDrawer)&&(id!=='fiammiferi'||state.drawer||drawer.position.z>hz-2.73);}
  metricCache.clear();
  function snapshot(){
   return {...state,lanternStowed,rugOpen,hatchOpen,below,doors:moving.map(door=>door.open)};
@@ -886,5 +938,5 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   });
   dirty();
  }
- return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,occlusionStats:()=>({hidden:occlusionHidden,total:occlusionStatic.length}),setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 }
