@@ -55,3 +55,30 @@ export function attachDevLan(renderer, { maxPixelRatio }) {
     },
   };
 }
+
+export function createLightBudget(T,scene,limit){
+ const sources=[];scene.traverse(o=>{if(o.isPointLight)sources.push(o);});
+ const pool=Array.from({length:limit},()=>{const l=new T.PointLight(0xffffff,0,1,2);l.castShadow=false;scene.add(l);return l;});
+ for(const l of sources)l.visible=false;
+ const p=new T.Vector3(),v=new T.Vector3();
+ return {update(camera){camera.getWorldPosition(p);const ranked=[];
+ for(const l of sources){if(l.intensity<=.015)continue;l.getWorldPosition(v);const d=v.distanceTo(p);if(l.distance>0&&d>l.distance+3)continue;
+ ranked.push({l,score:l.intensity/Math.max(1,d*d),position:v.clone()});}
+ ranked.sort((a,b)=>b.score-a.score);pool.forEach((l,i)=>{const a=ranked[i];if(!a){l.intensity=0;return;}l.position.copy(a.position);l.color.copy(a.l.color);l.distance=a.l.distance;l.decay=a.l.decay;l.intensity=a.l.intensity;});
+ },sources: sources.length,slots:limit};
+}
+export function createSceneProfiler(T,renderer,scene){
+ const frustum=new T.Frustum(),matrix=new T.Matrix4(),sphere=new T.Sphere();
+ const gl=renderer.getContext(),ext=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+ let pending=null,gpuMs=null,started=false;
+ const groups=new Map();
+ function sample(camera){
+ camera.updateMatrixWorld();frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ groups.clear();scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry||!o.material)return;
+ const g=o.geometry;if(o.frustumCulled){const bound=o.isInstancedMesh?o.boundingSphere:g.boundingSphere;if(!bound){if(o.isInstancedMesh)o.computeBoundingSphere();else g.computeBoundingSphere();}const s=o.isInstancedMesh?o.boundingSphere:g.boundingSphere;if(s&&!frustum.intersectsSphere(sphere.copy(s).applyMatrix4(o.matrixWorld)))return;}
+ const count=o.isInstancedMesh?o.count:1;const total=Math.floor((g.index?.count||g.attributes.position?.count||0)/3)*count;
+ const mats=Array.isArray(o.material)?o.material:[o.material];const key=(o.name||g.name||o.parent?.name||'Mesh')+' / '+mats.map(m=>m.name||m.type+'#'+m.id).join(',');const e=groups.get(key)||{object:key,triangles:0,drawCalls:0};e.triangles+=total;e.drawCalls+=Array.isArray(o.material)?Math.max(1,g.groups.length):1;groups.set(key,e);
+ });return [...groups.values()].sort((a,b)=>b.triangles-a.triangles).slice(0,20);
+ }
+ return {sample,begin(){if(!ext||pending||started)return;try{pending=gl.createQuery();gl.beginQuery(ext.TIME_ELAPSED_EXT,pending);started=true;}catch{pending=null;}},end(){if(started){gl.endQuery(ext.TIME_ELAPSED_EXT);started=false;}},poll(){if(pending&&!started&&gl.getQueryParameter(pending,gl.QUERY_RESULT_AVAILABLE)){if(!gl.getParameter(ext.GPU_DISJOINT_EXT))gpuMs=gl.getQueryParameter(pending,gl.QUERY_RESULT)/1e6;gl.deleteQuery(pending);pending=null;}return gpuMs;}};
+}
