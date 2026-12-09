@@ -831,7 +831,16 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  const lampDoors=[...movingTargets,drawer,lensDrawer,coachDoor,hatch];
  const lanternRay=new T.Raycaster();
  function placeCarriedLantern(){const view=getViewCamera();if(!view)return;
- if(lanternVRHand){lanternVRHand.getWorldPosition(lanternHead);lanternVRHand.getWorldQuaternion(lanternQ);lanternDesired.set(-.04,-.13,-.23).applyQuaternion(lanternQ).add(lanternHead);carriedLantern.scale.setScalar(.68);carriedLantern.position.copy(rig.worldToLocal(lanternDesired));rig.getWorldQuaternion(rigQ);const heading=new T.Vector3(0,0,-1).applyQuaternion(lanternQ);lanternQ.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(-heading.x,-heading.z));carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));return;}view.getWorldPosition(lanternHead);view.getWorldQuaternion(lanternQ);lanternDesired.set(.27,-.32,-.43).applyQuaternion(lanternQ).add(lanternHead);lanternDesired.y=T.MathUtils.clamp(lanternDesired.y,rig.position.y+.45,Math.max(rig.position.y+.65,lanternHead.y-.15));lanternSafe.copy(lanternHead);
+ if(lanternVRHand){lanternVRHand.getWorldPosition(lanternHead);lanternVRHand.getWorldQuaternion(lanternQ);lanternDesired.set(-.04,-.13,-.23).applyQuaternion(lanternQ).add(lanternHead);carriedLantern.scale.setScalar(.68);carriedLantern.position.copy(rig.worldToLocal(lanternDesired));rig.getWorldQuaternion(rigQ);const heading=new T.Vector3(0,0,-1).applyQuaternion(lanternQ);lanternQ.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(-heading.x,-heading.z));carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));return;}view.getWorldPosition(lanternHead);view.getWorldQuaternion(lanternQ);
+ // Mobile ignition close-up: lift the actual 3D lantern into the centre of the view.
+ if(mode==='cel'&&ignitionElapsed>=0&&!lanternVRHand){
+  const u=T.MathUtils.smoothstep(ignitionElapsed,0,.32);
+  lanternDesired.set(T.MathUtils.lerp(.27,-.09,u),T.MathUtils.lerp(-.32,-.065,u),T.MathUtils.lerp(-.43,-.72,u)).applyQuaternion(lanternQ).add(lanternHead);
+  carriedLantern.position.copy(rig.worldToLocal(lanternDesired));
+  carriedLantern.scale.setScalar(.68);rig.getWorldQuaternion(rigQ);
+  carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));return;
+ }
+ lanternDesired.set(.27,-.32,-.43).applyQuaternion(lanternQ).add(lanternHead);lanternDesired.y=T.MathUtils.clamp(lanternDesired.y,rig.position.y+.45,Math.max(rig.position.y+.65,lanternHead.y-.15));lanternSafe.copy(lanternHead);
  const distance=lanternDesired.distanceTo(lanternHead);
  lanternRay.set(lanternHead,lanternProbe.subVectors(lanternDesired,lanternHead).normalize());lanternRay.far=distance+.17;
  let reach=distance;
@@ -874,5 +883,5 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   });
   dirty();
  }
- return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 }
