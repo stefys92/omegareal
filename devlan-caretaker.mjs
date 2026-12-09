@@ -845,7 +845,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  function setAim(x,y){aimCenter.set(x,y);}
  // V135: physical 3D ignition sequence in world space, no camera motion.
  let ignitionElapsed=-1,matchVRHand=null;
- const ignitionRig=new T.Group();scene.add(ignitionRig);ignitionRig.visible=false;
+ const ignitionRig=new T.Group();scene.add(ignitionRig);ignitionRig.visible=false;const ignitionLayer=7;if(mode==='cel')ignitionRig.traverse(o=>o.layers.set(ignitionLayer));
  const ignitionBox=matchbox(T);ignitionRig.add(ignitionBox);
  const ignitionMatch=new T.Group();ignitionRig.add(ignitionMatch);
  const matchWood=new T.MeshStandardMaterial({color:0xd9b57d,roughness:.85});
@@ -857,7 +857,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  const sparkGroup=new T.Group();ignitionMatch.add(sparkGroup);const sparkMat=new T.MeshBasicMaterial({color:0xffbc53,toneMapped:false});
  for(let i=0;i<8;i++){const m=new T.Mesh(new T.SphereGeometry(.0018,5,4),sparkMat);sparkGroup.add(m);}
  const matchWick=new T.Vector3(),matchStart=new T.Vector3(),ignitionStrikePos=new T.Vector3(),matchSide=new T.Vector3(),matchViewQ=new T.Quaternion(),matchHeadPos=new T.Vector3();
- function igniteLantern(){if(!state.lanterna||!state.fiammiferi||state.lit||ignitionElapsed>=0)return false;setLanternStowed(false);ignitionElapsed=0;ignitionRig.visible=true;dirty();return true;}
+ function igniteLantern(){if(!state.lanterna||!state.fiammiferi||state.lit||ignitionElapsed>=0)return false;setLanternStowed(false);ignitionElapsed=0;ignitionRig.visible=true;if(mode==='cel'){ignitionRig.traverse(o=>o.layers.set(ignitionLayer));carriedLantern.traverse(o=>o.layers.set(ignitionLayer));}dirty();return true;}
  function animateIgnition(dt,time){
   if(ignitionElapsed<0)return;
   ignitionElapsed+=dt;const t=ignitionElapsed;
@@ -865,7 +865,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   view.getWorldQuaternion(matchViewQ);view.getWorldPosition(matchHeadPos);
   carriedLantern.updateWorldMatrix(true,true);
   carriedLantern.localToWorld(matchWick.set(0,.061,.012));
-  matchSide.set(.19,-.045,.09).applyQuaternion(matchViewQ);
+  matchSide.set(mode==='cel'?.16:.19,-.045,.09).applyQuaternion(matchViewQ);
   matchStart.copy(matchWick).add(matchSide);
   if(matchVRHand){matchVRHand.getWorldPosition(matchHeadPos);matchStart.lerp(matchHeadPos,.28);}
   ignitionStrikePos.copy(matchStart).add(new T.Vector3(-.03,.01,0).applyQuaternion(matchViewQ));
@@ -881,13 +881,14 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   if(!state.lit&&burning){light.position.copy(ignitionMatch.position);light.intensity=2.2+.22*Math.sin(time*.027);}
   if(state.lit){light.intensity*=T.MathUtils.smoothstep(t,1.65,2.18);}
   if(t>=2.65)ignitionRig.visible=false;
-  if(t>=3.55){ignitionElapsed=-1;dirty();}
+  if(t>=3.55){ignitionElapsed=-1;if(mode==='cel')carriedLantern.traverse(o=>o.layers.set(0));dirty();}
  }let lanternVRHand=null;let lanternStowed=false;function setLanternStowed(value){lanternStowed=!!value;dirty();}const lanternHead=new T.Vector3(),lanternDesired=new T.Vector3(),lanternSafe=new T.Vector3(),lanternProbe=new T.Vector3(),lanternQ=new T.Quaternion(),rigQ=new T.Quaternion();
  const lampDoors=[...movingTargets,drawer,lensDrawer,coachDoor,hatch];
  const lanternRay=new T.Raycaster();
  function placeCarriedLantern(){const view=getViewCamera();if(!view)return;
  if(lanternVRHand){lanternVRHand.getWorldPosition(lanternHead);lanternVRHand.getWorldQuaternion(lanternQ);lanternDesired.set(-.04,-.13,-.23).applyQuaternion(lanternQ).add(lanternHead);carriedLantern.scale.setScalar(.68);carriedLantern.position.copy(rig.worldToLocal(lanternDesired));rig.getWorldQuaternion(rigQ);const heading=new T.Vector3(0,0,-1).applyQuaternion(lanternQ);lanternQ.setFromAxisAngle(new T.Vector3(0,1,0),Math.atan2(-heading.x,-heading.z));carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));return;}view.getWorldPosition(lanternHead);view.getWorldQuaternion(lanternQ);
  // Mobile ignition close-up: lift the actual 3D lantern into the centre of the view.
+ if(mode==='cel'&&ignitionElapsed>=0&&!lanternVRHand){const distance=Math.max(.65,.38/Math.tan(T.MathUtils.degToRad(view.fov*.5))/Math.min(1,view.aspect));const u=T.MathUtils.smoothstep(ignitionElapsed,0,.32);lanternDesired.set(-.065,-.06,-distance).applyQuaternion(lanternQ).add(lanternHead);carriedLantern.position.copy(rig.worldToLocal(lanternDesired));carriedLantern.scale.setScalar(.68);rig.getWorldQuaternion(rigQ);carriedLantern.quaternion.copy(rigQ.invert().multiply(lanternQ));return;}
  if(mode!=='vr'&&ignitionElapsed>=0&&!lanternVRHand){
   const u=T.MathUtils.smoothstep(ignitionElapsed,0,.40)*(1-T.MathUtils.smoothstep(ignitionElapsed,2.95,3.55));
   lanternDesired.set(T.MathUtils.lerp(.27,-.07,u),T.MathUtils.lerp(-.32,-.035,u),T.MathUtils.lerp(-.43,-.55,u)).applyQuaternion(lanternQ).add(lanternHead);
