@@ -135,11 +135,7 @@ export function createCaretakerFacadeMaterial(T,anisotropy,ivyContact){
       vec2 dlShift=vec2(dot(dlV,dlT),dot(dlV,dlB))*(.013*dlNear/max(.48,dlFacing));
       float dlHeight=mix(textureGrad(dlFacadePlaster,dlPlasterBase,dlTextureDx,dlTextureDy).a,
                          textureGrad(dlFacadePlaster,dlPlasterAlt,dlAltDx,dlAltDy).a,dlTileBlend);
-      vec2 dlProbe=dlPlasterBase+1.83*dlShift*(dlHeight-.5);
-      vec2 dlAltProbe=dlPlasterAlt+1.27*dlShift*(dlHeight-.5);
-      float dlRefined=mix(textureGrad(dlFacadePlaster,dlProbe,dlTextureDx,dlTextureDy).a,
-                          textureGrad(dlFacadePlaster,dlAltProbe,dlAltDx,dlAltDy).a,dlTileBlend);
-      dlHeightOffset=dlShift*(dlRefined-.5);
+      dlHeightOffset=dlShift*(dlHeight-.5);
      }
      vec2 dlPlasterUv=dlPlasterBase+dlHeightOffset*1.83;
      vec2 dlAltUv=dlPlasterAlt+dlHeightOffset*1.27;
@@ -193,7 +189,7 @@ export function createCaretakerFacadeMaterial(T,anisotropy,ivyContact){
      roughnessFactor=mix(roughnessFactor,dlPlasterRough,dlPlasterCover);
      #include <metalnessmap_fragment>`);
    };
-   material.customProgramCacheKey=()=>key+':facade-mineral-exposure';
+   material.customProgramCacheKey=()=>key+':facade-mineral-exposure-single-parallax';
   }
   material.visible=true;
  });

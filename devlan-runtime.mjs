@@ -1,4 +1,4 @@
-const levels = [1, 0.9, 0.8, 0.7];
+const levels = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
 
 export function createFrameBudget(onScale) {
   let seconds = 0, frames = 0, slow = 0, fast = 0, level = 0;
@@ -16,7 +16,7 @@ export function createFrameBudget(onScale) {
       seconds = frames = 0;
       slow = average > 0.019 ? slow + 1 : 0;
       fast = average < 0.015 ? fast + 1 : 0;
-      const next = slow >= 2 ? Math.min(level + 1, levels.length - 1) :
+      const next = average > 0.040 ? Math.min(level + 2, levels.length - 1) : slow >= 2 ? Math.min(level + 1, levels.length - 1) :
         fast >= 5 ? Math.max(level - 1, 0) : level;
       if (next === level) return;
       level = next;
