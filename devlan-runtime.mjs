@@ -62,9 +62,9 @@ export function createLightBudget(T,scene,limit){
  for(const l of sources)l.visible=false;
  const p=new T.Vector3(),v=new T.Vector3();
  return {update(camera){camera.getWorldPosition(p);const ranked=[];
- for(const l of sources){if(l.intensity<=.015)continue;l.getWorldPosition(v);const d=v.distanceTo(p);if(l.distance>0&&d>l.distance+3)continue;
- ranked.push({l,score:l.intensity/Math.max(1,d*d),position:v.clone()});}
- ranked.sort((a,b)=>b.score-a.score);pool.forEach((l,i)=>{const a=ranked[i];if(!a){l.intensity=0;return;}l.position.copy(a.position);l.color.copy(a.l.color);l.distance=a.l.distance;l.decay=a.l.decay;l.intensity=a.l.intensity;});
+ for(const l of sources){if(l.intensity<=.015)continue;l.getWorldPosition(v);const d=v.distanceTo(p);const priority=l.userData.lightBudgetPriority===true;if(!priority&&l.distance>0&&d>l.distance+3)continue;
+ ranked.push({l,priority,score:l.intensity/Math.max(1,d*d),position:v.clone()});}
+ ranked.sort((a,b)=>Number(b.priority)-Number(a.priority)||b.score-a.score);pool.forEach((l,i)=>{const a=ranked[i];if(!a){l.intensity=0;return;}l.position.copy(a.position);l.color.copy(a.l.color);l.distance=a.l.distance;l.decay=a.l.decay;l.intensity=a.l.intensity;});
  },sources: sources.length,slots:limit};
 }
 export function createSceneProfiler(T,renderer,scene){

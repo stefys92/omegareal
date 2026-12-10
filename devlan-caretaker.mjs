@@ -744,8 +744,8 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(const b of batches.values()){const m=new T.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.instanceMatrix.needsUpdate=true;if(b.mat===ivy&&mode==='pc'){m.castShadow=true;m.receiveShadow=true;}m.computeBoundingBox();m.computeBoundingSphere();m.matrixAutoUpdate=false;m.updateMatrix();m.name='DevLAN '+(b.parent===upper?'upper':b.parent===house?'house':'static')+' '+(b.cell||'shell')+' '+(b.mat.name||b.mat.id);b.parent.add(m);if(b.parent===house||b.parent===upper||b.parent===outside)registerOcclusion(m);if(b.geo.userData.lowGeometry){m.name='DevLAN caretaker tree batch';treeLods.push({m,high:b.geo,low:b.geo.userData.lowGeometry,center:m.boundingSphere.center.clone()});}}
  merged.clear();batches.clear();
  // DevLan portable light: reuse a single shadow-free point light across PC, mobile and VR.
- const lanternLightProfile={intensity:30,range:11,flicker:1.0};
- const light=new T.PointLight(0xffbd73,0,lanternLightProfile.range,2);light.castShadow=false;scene.add(light);
+ const lanternLightProfile={intensity:mode==='vr'?55:30,range:mode==='vr'?13:11,flicker:1.0};
+ const light=new T.PointLight(0xffbd73,0,lanternLightProfile.range,2);light.castShadow=false;light.userData.lightBudgetPriority=true;scene.add(light);
  const drawer=new T.Group();drawer.position.set(hx-5.45,.68,hz-2.77);house.add(drawer);
  function dp(mat,x,y,z,w,h,d){return mesh(drawer,metricBox(w,h,d,1.2),mat,x,y,z);}
  dp(mats.wood,0,0,0,.62,.045,.36);dp(mats.wood,0,.10,.19,.68,.22,.07);for(const d of [-1,1])dp(mats.wood,d*.29,.09,0,.04,.18,.36);dp(mats.wood,0,.09,-.17,.60,.18,.04);dp(mats.iron,0,.11,.25,.19,.045,.065);
