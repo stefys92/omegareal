@@ -139,7 +139,9 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  local(house,mats.wall,0,(level+entranceLintelBase)/2,4,2,level-entranceLintelBase,.22);
  local(house,mats.damp,2.65,2.65,3.35,.16,.70,1.30);
  // Lower partitions with door openings.
- wall(house,-2.65,-2.05,.16,3.9);wall(house,-2.65,3.65,.16,.7);wall(house,2.65,-.65,.16,6.7);
+ wall(house,-2.65,-1.705,.16,4.59);wall(house,-2.65,3.15,.16,1.70);wall(house,2.65,-.65,.16,6.7);
+ // Kitchen doorway: complete the DevLAN damp-plaster partition around the existing timber frame.
+ local(house,mats.damp,-2.65,2.66,1.445,.16,.68,1.71);
  // Central freestanding staircase: 16 risers, clear landing, continuous U-shaped hall.
  local(upper,mats.floor,-3.31,level-.09,0,7.38,.18,8);
  local(upper,mats.floor,4.79,level-.09,0,4.42,.18,8);
@@ -701,8 +703,9 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   const u=(axis+1)%3,v=(axis+2)%3;occluders.push({axis,plane,u,v,u0:u0+.08,u1:u1-.08,v0:v0+.08,v1:v1-.08});
  }
  // X planes: u=Y, v=Z. Ground partitions and upstairs bedroom walls.
- wallOccluder(0,hx-2.65,0,3,hz-4,hz-.10);
- wallOccluder(0,hx-2.65,0,3,hz+3.30,hz+4);
+ wallOccluder(0,hx-2.65,0,3,hz-4,hz+.59);
+ wallOccluder(0,hx-2.65,0,3,hz+2.30,hz+4);
+ wallOccluder(0,hx-2.65,2.32,3,hz+.59,hz+2.30);
  wallOccluder(0,hx+2.65,0,3,hz-4,hz+2.70);
  for(const x of [hx-2.65,hx+2.65])wallOccluder(0,x,3,6,hz-2.05,hz+3.85);
  // Exterior side walls and back wall have no openings in their main spans.
