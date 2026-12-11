@@ -46,7 +46,9 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  const seatMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.72});
  const rugMat=new T.MeshStandardMaterial({color:0xffffff,roughness:1});
  const entranceMat=new T.MeshStandardMaterial({color:0xc2ad93,roughness:.84});
- finish(curtainMat,'velluto_damasco_v9',1.0,{bump:.0015,relief:false});finish(seatMat,'sedile_pelle',.60,{bump:.002,relief:false});finish(rugMat,'tappeto_damasco_v10',2.02,{bump:.0015,relief:false});finish(entranceMat,'legno_porta_verticale',1.0,{bump:.006,strength:.009});mats.roof.color.setHex(0xe4d0c4);finish(mats.roof,'tegole-rosse-vr',2.1,{bump:0,variation:0,relief:false});
+ finish(curtainMat,'velluto_damasco_v9',1.0,{bump:.0015,relief:false});finish(seatMat,'sedile_pelle',.60,{bump:.002,relief:false});/* Restore the original damask colour directly, without waiting for optional PBR channels. */
+ loadCaretakerTexture(T,'textures/casa_custode/tappeto_damasco_v10.webp',texture=>{if(texture){rugMat.map=texture;rugMat.color.setHex(0xffffff);rugMat.needsUpdate=true;}else loadCaretakerTexture(T,'assets/devlan-materials/tappeto_damasco_v10.webp',fallback=>{if(fallback){rugMat.map=fallback;rugMat.needsUpdate=true;}},anisotropy,{clamp:true});},anisotropy,{clamp:true});
+ rugMat.roughness=1;finish(entranceMat,'legno_porta_verticale',1.0,{bump:.006,strength:.009});mats.roof.color.setHex(0xe4d0c4);finish(mats.roof,'tegole-rosse-vr',2.1,{bump:0,variation:0,relief:false});
  const linen=fabric(0xc9c0aa),pillow=fabric(0xe0d6bf),blankets=[fabric(0x68776c),fabric(0x79504b)];
  const bedIron=new T.MeshStandardMaterial({color:0x302d29,metalness:.65,roughness:.65});
  const ceramic=new T.MeshStandardMaterial({color:0xc2bdb0,roughness:.42});
