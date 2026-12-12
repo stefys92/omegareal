@@ -890,22 +890,30 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  stone(0,2.01,-.11,.76,1.18,.50);stone(0,2.64,-.11,.85,.08,.56);
  for(const side of [-1,1])for(let n=0;n<3;n++)mesh(hearth,new T.BoxGeometry(.245,.025,.015),soot,side*.47,.35+n*.27,.367);
  batchBathAsset(hearth);
- const emberMat=new T.MeshStandardMaterial({color:0x7b2510,emissive:0xff4105,emissiveIntensity:1.6,roughness:1});
- for(let n=0;n<5;n++){const log=mesh(hearth,new T.CylinderGeometry(.065,.085,.48,7),mats.wood,(n-2)*.10,.23+(n%2)*.065,.03+(n%2)*.13);log.rotation.z=1.2;log.rotation.y=n*.65;mesh(hearth,new T.SphereGeometry(.055,6,4),emberMat,(n-2)*.11,.18,.22);}
+ // V196: DevLAN hearth, batched coals and soft procedural flame cards.
+ const coalMat=new T.MeshStandardMaterial({color:0x493027,roughness:1,emissive:0x6e1403,emissiveIntensity:.42});
+ const coal=new T.InstancedMesh(new T.IcosahedronGeometry(.035,1),coalMat,42);
+ const coalDummy=new T.Object3D();let seed=196;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<42;i++){coalDummy.position.set((rnd()-.5)*.57,.155+rnd()*.035,(rnd()-.5)*.40+.04);coalDummy.rotation.set(rnd()*3,rnd()*3,rnd()*3);coalDummy.scale.set(.55+rnd()*.9,.35+rnd()*.45,.55+rnd()*.9);coalDummy.updateMatrix();coal.setMatrixAt(i,coalDummy.matrix);coal.setColorAt(i,new T.Color().setRGB(.28+rnd()*.45,.18+rnd()*.20,.13+rnd()*.12));}hearth.add(coal);
+ const charMat=mats.wood.clone();charMat.color.set(0x554039);charMat.roughness=1;
+ const endMat=new T.MeshStandardMaterial({color:0x35231b,roughness:1});
+ const logGeo=new T.CylinderGeometry(.065,.083,.46,14,2);
+ for(let n=0;n<4;n++){const log=mesh(hearth,logGeo,[charMat,endMat,endMat],(n%2-.5)*.20,.225+Math.floor(n/2)*.10,.04+(n%2)*.09);log.rotation.z=1.48;log.rotation.y=n%2?.65:-.55;}
  const hearthFire=new T.Group();hearth.add(hearthFire);
- const hearthClock={value:0},hearthMat=makeFlameMaterial(T,hearthClock,.40),hearthCoreMat=makeFlameMaterial(T,hearthClock,.22,true);
- // V195: tapered, overlapping fire tongues with independent motion.
- const fireTongues=[];
- const tongue=(r,h)=>new T.LatheGeometry([[0,0],[r*.78,h*.07],[r,h*.19],[r*.78,h*.40],[r*.48,h*.65],[r*.18,h*.86],[0,h]].map(v=>new T.Vector2(...v)),12);
- const outerGeo=tongue(.078,.40),innerGeo=tongue(.040,.22);
- for(let n=0;n<7;n++){const x=(n%4-1.5)*.125+(n>=4?.045:0),z=n>=4?-.025:.11;
- const f=mesh(hearthFire,outerGeo,hearthMat,x,.24,z);const k=mesh(hearthFire,innerGeo,hearthCoreMat,x,.24,z+.012);
- fireTongues.push({f,k,n});}
-
+ const hearthClock={value:0};
+ const fireMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{clock:hearthClock},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform float clock;varying vec2 vUv;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+ void main(){float y=vUv.y;float x=vUv.x-.5;float t=clock*1.7;float n=noise(vec2(x*7.,y*5.-t));float m=noise(vec2(x*14.+2.,y*11.-t*1.8));float bend=(n-.5)*.25*y;float width=.43*pow(max(0.,1.-y),.8);float edge=width-abs(x-bend)+(m-.5)*.15*y;float a=smoothstep(-.045,.075,edge)*smoothstep(0.,.07,y)*(1.-smoothstep(.72,1.,y));float heat=clamp(1.-y*.85-abs(x-bend)*.9+(n-.5)*.25,0.,1.);vec3 col=mix(vec3(.65,.035,.002),vec3(1.,.32,.025),smoothstep(.12,.55,heat));col=mix(col,vec3(1.,.87,.43),smoothstep(.56,.96,heat));gl_FragColor=vec4(col,a*.79);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`});
+ const fireGeo=new T.PlaneGeometry(.42,.58);for(let n=0;n<3;n++){const f=new T.Mesh(fireGeo,fireMat);f.position.set(0,.46,.045);f.rotation.y=n*Math.PI/3;hearthFire.add(f);}
+ const sparkGeo=new T.BufferGeometry(),sparkPos=new Float32Array(24*3);sparkGeo.setAttribute('position',new T.BufferAttribute(sparkPos,3));const sparks=new T.Points(sparkGeo,new T.PointsMaterial({color:0xff9a32,size:.009,transparent:true,opacity:.65,depthWrite:false}));sparks.frustumCulled=false;hearthFire.add(sparks);
  const hearthLight=new T.PointLight(0xff7730,0,2.2,2);hearthLight.position.set(0,.55,.44);hearth.add(hearthLight);
  house.add(hearth);registerOcclusion(hearth);
  colliders.push({x:hx-3.48,z:hz-3.35,w:.65,d:.475,floor:0});
- function updateHearth(time){hearthClock.value=time/1000;for(const {f,k,n} of fireTongues){const t=time*.006+n*2.41;const h=.72+.20*Math.sin(t)+.10*Math.sin(t*1.81);f.scale.set(1,h,1);f.rotation.z=.10*Math.sin(t*.81);k.scale.set(1,.85+.14*Math.cos(t*1.21),1);k.rotation.z=f.rotation.z*.5;}const p=rig.position;const active=p.y<1.6&&p.x>hx-7&&p.x<hx-2.65&&Math.abs(p.z-hz)<4;hearthFire.visible=active;hearthLight.intensity=active?1.5+.18*Math.sin(time*.013):0;}
+ function updateHearth(time){const p=rig.position;const active=p.y<1.6&&p.x>hx-7&&p.x<hx-2.65&&Math.abs(p.z-hz)<4;hearthFire.visible=active;hearthLight.intensity=active?1.5+.13*Math.sin(time*.013)+.08*Math.sin(time*.021):0;if(!active)return;hearthClock.value=time/1000;coalMat.emissiveIntensity=.42+.10*Math.sin(time*.004);for(let i=0;i<24;i++){const t=(time*.00055+i*.173)%1;sparkPos[i*3]=Math.sin(i*12.7+t*4)*(.12+t*.09);sparkPos[i*3+1]=.22+t*.65;sparkPos[i*3+2]=.04+Math.cos(i*8.3+t*3)*.10;}sparkGeo.attributes.position.needsUpdate=true;}
 
  function inside(x,z){return Math.abs(x-hx)<6.88&&Math.abs(z-hz)<3.88;}
  function stair(x,z){return Math.abs(x-hx-stairX)<.76&&z<=hz+2.65&&z>=hz-1.85;}
