@@ -44,10 +44,24 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  function fabric(color,roughness=.95){const m=new T.MeshStandardMaterial({color,roughness});return finish(m,'lino_trama_v8',.85,{bump:.002,relief:false});}
  const curtainMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.98,side:T.DoubleSide});
  const seatMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.72});
- const rugMat=new T.MeshStandardMaterial({color:0xffffff,roughness:1});
+ const rugMat=new T.MeshStandardMaterial({color:0x69473c,roughness:1});
  const entranceMat=new T.MeshStandardMaterial({color:0xc2ad93,roughness:.84});
  finish(curtainMat,'velluto_damasco_v9',1.0,{bump:.0015,relief:false});finish(seatMat,'sedile_pelle',.60,{bump:.002,relief:false});/* Restore the original damask colour directly, without waiting for optional PBR channels. */
- loadCaretakerTexture(T,'textures/casa_custode/tappeto_damasco_v10.webp',texture=>{if(texture){rugMat.map=texture;rugMat.color.setHex(0xffffff);rugMat.needsUpdate=true;}else loadCaretakerTexture(T,'assets/devlan-materials/tappeto_damasco_v10.webp',fallback=>{if(fallback){rugMat.map=fallback;rugMat.needsUpdate=true;}},anisotropy,{clamp:true});},anisotropy,{clamp:true});
+ // V185: install an immediate patterned fallback and load the original independently of the shared cache.
+ const rugCanvas=document.createElement('canvas');rugCanvas.width=256;rugCanvas.height=384;
+ const rc=rugCanvas.getContext('2d');rc.fillStyle='#653a32';rc.fillRect(0,0,256,384);
+ rc.strokeStyle='#c19a60';rc.lineWidth=5;rc.strokeRect(9,9,238,366);rc.lineWidth=2;rc.strokeRect(19,19,218,346);
+ for(let y=48;y<370;y+=48)for(let x=40;x<240;x+=44){rc.strokeStyle='#ad8559';rc.beginPath();rc.moveTo(x,y-17);rc.quadraticCurveTo(x+20,y,x,y+17);rc.quadraticCurveTo(x-20,y,x,y-17);rc.stroke();}
+ const fallbackRug=new T.CanvasTexture(rugCanvas);fallbackRug.colorSpace=T.SRGBColorSpace;fallbackRug.anisotropy=anisotropy;
+ rugMat.map=fallbackRug;rugMat.color.setHex(0xffffff);rugMat.needsUpdate=true;
+ function restoreRug(path,backup){
+  const url=new URL(path,import.meta.url);url.searchParams.set('v','185');
+  new T.TextureLoader().load(url.href,t=>{
+   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.anisotropy=anisotropy;
+   rugMat.map=t;rugMat.needsUpdate=true;fallbackRug.dispose();
+  },undefined,()=>{if(backup)restoreRug(backup,null);else console.warn('DevLAN: original rug unavailable; using patterned fallback');});
+ }
+ restoreRug('textures/casa_custode/tappeto_damasco_v10.webp','assets/devlan-materials/tappeto_damasco_v10.webp');
  rugMat.roughness=1;finish(entranceMat,'legno_porta_verticale',1.0,{bump:.006,strength:.009});mats.roof.color.setHex(0xe4d0c4);finish(mats.roof,'tegole-rosse-vr',2.1,{bump:0,variation:0,relief:false});
  const linen=fabric(0xc9c0aa),pillow=fabric(0xe0d6bf),blankets=[fabric(0x68776c),fabric(0x79504b)];
  const bedIron=new T.MeshStandardMaterial({color:0x302d29,metalness:.65,roughness:.65});
