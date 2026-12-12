@@ -223,7 +223,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   mesh(kitchenTable,metricBox(.10,.82,.10,1),mats.wood,x,.41,z);
  for(const z of [-1.0,1.0]){colliders.push({x:hx-5.45,z:hz+z,w:.24,d:.24,floor:0});local(house,mats.wood,-5.45,.46,z,.48,.12,.47);local(house,mats.wood,-5.45,.83,z+(z<0?-.2:.2),.48,.68,.09);for(const dx of [-.17,.17])for(const dz of [-.17,.17])local(house,mats.wood,-5.45+dx,.22,z+dz,.055,.44,.055);}
  for(const y of [1.65,2.15]){local(house,mats.wood,-6.45,y,-2.25,.48,.10,2.2);for(let i=0;i<5;i++)part(house,cyl,i%2?mats.iron:mats.stone,hx-6.45,y+.17,hz-3.1+i*.36,.11,.25,.11);}
- for(let i=0;i<3;i++)part(house,cyl,mats.stone,hx-5.45+i*.23,.94,hz+.05,.16,.035,.16);
+
  for(const y of [1.03,1.83])local(house,cabinetPaint,-5.45,y,-3.52,2.15,.05,.35);for(const x of [-6.5,-4.4])local(house,cabinetPaint,x,1.43,-3.52,.05,.85,.35);local(house,cabinetPaint,-5.45,1.43,-3.68,2.15,.85,.04);for(let i=0;i<3;i++){lp(house,cabinetPaint,-6.14+i*.69,1.43,-3.29,.62,.76,.045,"pensile");}
  // Entry coat rack and crooked pictures, dusty rug and boxes.
  new GLTFLoader().load(new URL('assets/models/scrittoio-custode.glb',import.meta.url).href,({scene:desk})=>{
@@ -287,7 +287,19 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.019,z+stepDepth*.43,1.784,.034,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
  // Kitchen: raised cabinet panels, handles, crockery and cookware.
  for(let i=0;i<3;i++){const x=-6.14+i*.69;}
- for(let i=0;i<3;i++){const x=-5.45+i*.23;L(house,wheel,enamel,x,.96,.05,.14,.14,.14,Math.PI/2);}
+ // Single rustic plate, pewter mug and bread board, entirely within the tabletop.
+ const crockery=new T.MeshStandardMaterial({color:0x71604a,roughness:.88});
+ const pewter=new T.MeshStandardMaterial({color:0x55534c,metalness:.65,roughness:.68});
+ const crust=new T.MeshStandardMaterial({color:0x78502c,roughness:1});
+ const plateProfile=new T.LatheGeometry([[0,.008],[.085,.008],[.12,.025],[.13,.037],[.126,.044],[.108,.033],[.075,.018],[0,.018]].map(([r,y])=>new T.Vector2(r,y)),24);
+ const mugProfile=new T.LatheGeometry([[0,0],[.057,0],[.063,.012],[.057,.115],[.052,.12],[.047,.113],[.048,.018],[0,.018]].map(([r,y])=>new T.Vector2(r,y)),20);
+ const breadGeo=new T.SphereGeometry(1,16,10);
+ L(house,plateProfile,crockery,-5.88,.925,-.15,1,1,1);
+ L(house,mugProfile,pewter,-5.36,.925,-.48,1,1,1);
+ L(house,wheel,pewter,-5.285,.988,-.48,.035,.043,.035,0,0,0);
+ local(house,mats.wood,-5.44,.925,-.13,.27,.025,.19);
+ L(house,breadGeo,crust,-5.44,.984,-.13,.108,.045,.069);
+
  L(house,cyl,darkMetal,-5.83,.99,-.48,.16,.20,.16);L(house,wheel,darkMetal,-5.83,1.08,-.48,.16,.16,.16,Math.PI/2);local(house,darkMetal,-5.57,1.06,-.48,.25,.035,.045);
  // DevLAN: merge static imported fixtures by shared material, preserving UVs, normals and transforms.
  function batchBathAsset(root){
