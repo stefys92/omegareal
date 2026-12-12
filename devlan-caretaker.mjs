@@ -303,9 +303,9 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  const potIron=new T.MeshStandardMaterial({map:ironGrain,color:0x9b9891,metalness:.23,roughness:.78,bumpMap:ironGrain,bumpScale:.001});
  const crust=new T.MeshStandardMaterial({map:breadGrain,bumpMap:breadGrain,bumpScale:.003,roughness:1});
  const flour=new T.MeshStandardMaterial({color:0xc9a16d,roughness:1});
- const lathe=(p)=>new T.LatheGeometry(p.map(([r,y])=>new T.Vector2(r,y)),32);
- const plateProfile=lathe([[0,.008],[.075,.008],[.112,.018],[.136,.032],[.139,.043],[.133,.049],[.119,.038],[.102,.024],[.072,.018],[0,.018]]);
- const mugProfile=lathe([[0,0],[.052,0],[.065,.009],[.065,.105],[.061,.12],[.054,.122],[.051,.114],[.052,.017],[0,.017]]);
+ const kitchenLathe=(p)=>new T.LatheGeometry(p.map(([r,y])=>new T.Vector2(r,y)),32);
+ const plateProfile=kitchenLathe([[0,.008],[.075,.008],[.112,.018],[.136,.032],[.139,.043],[.133,.049],[.119,.038],[.102,.024],[.072,.018],[0,.018]]);
+ const mugProfile=kitchenLathe([[0,0],[.052,0],[.065,.009],[.065,.105],[.061,.12],[.054,.122],[.051,.114],[.052,.017],[0,.017]]);
  kitchenTable.traverse(o=>{if(o.isMesh)o.material=tableFinish;});
  const topY=.905;
  L(house,plateProfile,crockery,-5.89,topY+.004,-.12,1,1,1);
@@ -321,8 +321,8 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(const dx of [-.060,0,.060]){const pts=[];for(let j=0;j<=12;j++){const t=j/12,z=(t-.5)*.090,x=dx+z*.35;const y=.059*Math.sqrt(Math.max(0,1-(x/.125)**2-(z/.079)**2))+.002;pts.push(new T.Vector3(x,y,z));}L(house,new T.TubeGeometry(new T.CatmullRomCurve3(pts),12,.0034,6,false),flour,-5.43,breadY,-.10,1,1,1);}
  // Rounded cast-iron stockpot with a distinct lid, knob, two open handles and raised rim.
  const px=-5.87,pz=-.51,py=topY+.004;
- const potBody=lathe([[0,0],[.098,0],[.126,.018],[.143,.047],[.147,.116],[.14,.167],[.153,.177],[.153,.187],[.141,.189],[.133,.171],[.132,.047],[.10,.015],[0,.015]]);
- const potLid=lathe([[0,.028],[.035,.030],[.080,.025],[.125,.012],[.153,.003],[.155,0],[.149,-.005],[0,-.005]]);
+ const potBody=kitchenLathe([[0,0],[.098,0],[.126,.018],[.143,.047],[.147,.116],[.14,.167],[.153,.177],[.153,.187],[.141,.189],[.133,.171],[.132,.047],[.10,.015],[0,.015]]);
+ const potLid=kitchenLathe([[0,.028],[.035,.030],[.080,.025],[.125,.012],[.153,.003],[.155,0],[.149,-.005],[0,-.005]]);
  L(house,potBody,potIron,px,py,pz,1,1,1);
  L(house,potLid,potIron,px,py+.194,pz,1,1,1);
  L(house,new T.TorusGeometry(.149,.004,6,32),pewter,px,py+.183,pz,1,1,1,Math.PI/2);
