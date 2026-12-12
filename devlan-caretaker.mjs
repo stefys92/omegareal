@@ -174,16 +174,17 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   local(house,mats.wood,stairX+d*.78,.17,2.53,.22,.16,.25);
   part(house,box,mats.wood,hx+stairX+d*.84,2.44,hz+.4,.085,.085,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);
   local(upper,mats.wood,railX,level+.035,.40,.20,.07,4.5);
-  for(let i=0;i<=10;i++)local(upper,mats.wood,railX,level+.49,2.65-i*.45,.09,.84,.09);
+  for(let i=1;i<10;i++)local(upper,mats.wood,railX,level+.49,2.65-i*.45,.09,.84,.09);
   local(upper,mats.wood,railX,level+.94,.40,.13,.10,4.5);
   local(upper,mats.wood,railX,level+.49,2.70,.16,.98,.16);
   local(upper,mats.wood,railX,level+.49,-1.85,.16,.98,.16);
  }
- local(house,mats.wood,stairX,.10,2.53,1.8,.20,.24);
- local(upper,mats.wood,stairX,level-.09,2.71,2.2,.18,.12);
- local(upper,mats.wood,stairX,level+.035,2.76,2.30,.07,.20);
+ // First riser already provides the base; avoid a second coplanar wooden face.
+ // Landing edge trim stays inside the stair opening, below the floor surface.
+ local(upper,mats.wood,stairX,level-.095,2.625,2.18,.17,.05);
+ local(upper,mats.wood,stairX,level+.043,2.76,2.08,.086,.18);
  for(let i=1;i<5;i++)local(upper,mats.wood,stairX-1.15+i*.46,level+.49,2.76,.09,.84,.09);
- local(upper,mats.wood,stairX,level+.94,2.73,2.43,.10,.13);
+ local(upper,mats.wood,stairX,level+.94,2.73,2.14,.10,.13);
  local(upper,mats.wood,0,level+3.05,0,14,.16,8);
  for(let z=-3.5;z<4;z+=1.1)local(upper,mats.wood,0,level+2.86,z,13.7,.20,.14);
  // Pitched roof, eaves, chimney and shutter frames.
@@ -283,7 +284,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(const side of [-1,1]){for(let i=0;i<12;i++){const x=side*(i+.5)*7/12;const top=7.44+(3.7-Math.abs(x))*Math.tan(.37)-.10;for(const z of [-4,4])local(house,mats.wood,x,(6+top)/2,z,7/12+.006,top-6,.16);}}
  for(const y of [1.65,4.65])for(const x of (y>3?[-4.9,0,4.9]:[-4.9,4.9])){const q=y>3?upper:house;for(const side of [-1,1]){local(q,mats.wood,x+side*.88,y,4.16,.22,1.45,.09);for(let j=0;j<7;j++)local(q,mats.wood,x+side*.88,y-.58+j*.19,4.22,.24,.055,.05);}local(q,mats.stone,x,y-.75,4.10,1.8,.11,.32);}
  // Turned stair spindles and tread nosings.
- for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.018,z+stepDepth*.43,1.8,.035,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
+ for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.016,z+stepDepth*.43,1.784,.038,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
  // Kitchen: raised cabinet panels, handles, crockery and cookware.
  for(let i=0;i<3;i++){const x=-6.14+i*.69;}
  for(let i=0;i<3;i++){const x=-5.45+i*.23;L(house,wheel,enamel,x,.96,.05,.14,.14,.14,Math.PI/2);}
