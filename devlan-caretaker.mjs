@@ -152,7 +152,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(const y of [0,level]){const p=y?upper:house;wall(p,-7,0,.22,8,y);wall(p,7,0,.22,8,y);wall(p,0,-4,14,.22,y);if(y){for(const x of [-4.9,0,4.9]){local(p,mats.wall,x,y+.55,4,1.55,1.10,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-6.3375,1.325],[-2.45,3.35],[2.45,3.35],[6.3375,1.325]])wall(p,x,4,w,.22,y);}else{for(const x of [-4.9,4.9]){local(p,mats.wall,x,y+.50,4,1.55,1,.22,true,y);local(p,mats.wall,x,y+2.67,4,1.55,.66,.22,true,y);colliders.push({x:hx+x,z:hz+4,w:.775,d:.15,floor:y});}for(const [x,w] of [[-6.3375,1.325],[-2.5625,3.125],[2.5625,3.125],[6.3375,1.325]])wall(p,x,4,w,.22,y);}}
  // Close the masonry above the entrance leaf and the bathroom frame.
  const entranceLintelBase=entranceHeight+.01;
- local(house,mats.wall,0,(level+entranceLintelBase)/2,4,2,level-entranceLintelBase,.22);
+ local(house,mats.wall,0,(level+entranceLintelBase)/2,4,1.998,level-entranceLintelBase,.22);
  local(house,mats.damp,2.65,2.65,3.35,.16,.70,1.30);
  // Lower partitions with door openings.
  wall(house,-2.65,-1.705,.16,4.59);wall(house,-2.65,3.15,.16,1.70);wall(house,2.65,-.65,.16,6.7);
@@ -175,16 +175,16 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   part(house,box,mats.wood,hx+stairX+d*.84,2.44,hz+.4,.085,.085,Math.hypot(4.5,3),Math.atan2(3,4.5),0,0);
   local(upper,mats.wood,railX,level+.035,.40,.20,.07,4.5);
   for(let i=1;i<10;i++)local(upper,mats.wood,railX,level+.49,2.65-i*.45,.09,.84,.09);
-  local(upper,mats.wood,railX,level+.94,.40,.13,.10,4.5);
+  local(upper,mats.wood,railX,level+.94,.40,.13,.10,4.39);
   local(upper,mats.wood,railX,level+.49,2.70,.16,.98,.16);
   local(upper,mats.wood,railX,level+.49,-1.85,.16,.98,.16);
  }
  // First riser already provides the base; avoid a second coplanar wooden face.
  // Landing edge trim stays inside the stair opening, below the floor surface.
- local(upper,mats.wood,stairX,level-.095,2.625,2.18,.17,.05);
- local(upper,mats.wood,stairX,level+.043,2.76,2.08,.086,.18);
+ local(upper,mats.wood,stairX,level-.095,2.622,2.18,.166,.05);
+ local(upper,mats.wood,stairX,level+.043,2.76,2.08,.084,.18);
  for(let i=1;i<5;i++)local(upper,mats.wood,stairX-1.15+i*.46,level+.49,2.76,.09,.84,.09);
- local(upper,mats.wood,stairX,level+.94,2.73,2.14,.10,.13);
+ local(upper,mats.wood,stairX,level+.94,2.73,2.14,.102,.13);
  local(upper,mats.wood,0,level+3.05,0,14,.16,8);
  for(let z=-3.5;z<4;z+=1.1)local(upper,mats.wood,0,level+2.86,z,13.7,.20,.14);
  // Pitched roof, eaves, chimney and shutter frames.
@@ -284,7 +284,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(const side of [-1,1]){for(let i=0;i<12;i++){const x=side*(i+.5)*7/12;const top=7.44+(3.7-Math.abs(x))*Math.tan(.37)-.10;for(const z of [-4,4])local(house,mats.wood,x,(6+top)/2,z,7/12+.006,top-6,.16);}}
  for(const y of [1.65,4.65])for(const x of (y>3?[-4.9,0,4.9]:[-4.9,4.9])){const q=y>3?upper:house;for(const side of [-1,1]){local(q,mats.wood,x+side*.88,y,4.16,.22,1.45,.09);for(let j=0;j<7;j++)local(q,mats.wood,x+side*.88,y-.58+j*.19,4.22,.24,.055,.05);}local(q,mats.stone,x,y-.75,4.10,1.8,.11,.32);}
  // Turned stair spindles and tread nosings.
- for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.016,z+stepDepth*.43,1.784,.038,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
+ for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.019,z+stepDepth*.43,1.784,.034,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
  // Kitchen: raised cabinet panels, handles, crockery and cookware.
  for(let i=0;i<3;i++){const x=-6.14+i*.69;}
  for(let i=0;i<3;i++){const x=-5.45+i*.23;L(house,wheel,enamel,x,.96,.05,.14,.14,.14,Math.PI/2);}
@@ -530,15 +530,16 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  finish(darkMetal,'metallo_arrugginito',.8,{bump:.006,strength:.012}); // brass and enamel retain their own physical materials
  const front=lp(house,entranceMat,0,entranceHeight/2,4.02,entranceWidth,entranceHeight,.12,'porta di ingresso');
  for(const z of [3.86,4.16]){
-  for(const x of [-1.025,1.025])local(house,mats.wood,x,1.17,z,.105,2.18,.075);
-  local(house,mats.wood,0,entranceHeight+.062,z,2.16,.124,.075);
+  for(const x of [-1.025,1.025])local(house,mats.wood,x,1.185,z,.105,2.15,.075);
+  local(house,mats.wood,0,entranceHeight+.064,z,2.16,.124,.075);
  }
- const entranceRail=metricBox(1.65,.16,.045,.75).clone();
+ // V190: rails terminate between the vertical stiles; no shared visible faces.
+ const entranceRail=metricBox(1.526,.16,.045,.75).clone();
  const railUvs=entranceRail.attributes.uv,railNormals=entranceRail.attributes.normal;
  for(let i=0;i<railUvs.count;i++){
   if(Math.abs(railNormals.getX(i))<.5)railUvs.setXY(i,-railUvs.getY(i),railUvs.getX(i));
  }
- for(const zz of [-.072,.072]){for(const xx of [.13,1.81])mesh(front.g,metricBox(.15,2.15,.045,.75),entranceMat,xx,0,zz);for(const yy of [-1.0,0,1.0])mesh(front.g,entranceRail,entranceMat,entranceWidth/2,yy,zz);for(const yy of [-.51,.51])for(const xx of [.53,1.41])mesh(front.g,metricBox(.65,.78,.035,.75),entranceMat,xx,yy,zz);mesh(front.g,new T.SphereGeometry(.055,12,8),brass,1.73,-.08,zz*1.9);}
+ for(const zz of [-.072,.072]){for(const xx of [.13,1.81])mesh(front.g,metricBox(.15,2.15,.045,.75),entranceMat,xx,0,zz);for(const yy of [-1.0,0,1.0])mesh(front.g,entranceRail,entranceMat,entranceWidth/2,yy,zz);for(const yy of [-.51,.51])for(const xx of [.53,1.41])mesh(front.g,metricBox(.63,.78,.035,.75),entranceMat,xx,yy,zz);mesh(front.g,new T.SphereGeometry(.055,12,8),brass,1.73,-.08,zz*1.9);}
  // Dressed stone, shuttered upper windows and ivy on the external face.
  for(const side of [-1,1]){
   local(house,mats.stone,side*4,.25,4.13,5.92,.50,.16);
