@@ -2,7 +2,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {boltCutters,matchbox} from './devlan-pickups.mjs?v=102';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {projectGroundMaterial} from './devlan-cemetery.mjs?v=108.2';
-import {makeFlameMaterial} from './devlan-flame.mjs';
+import {makeFlameMaterial} from './devlan-flame.mjs?v=195';
 import {applyMaterialRelief} from './devlan-relief.mjs?v=120.4-intonaco';
 import {loadCaretakerTexture,configureCaretakerMaterial,createCaretakerFacadeMaterial,createCaretakerIvyTexture} from './devlan-caretaker-quality.mjs?v=169';
 // DevLAN: external woodland and two-storey caretaker house.
@@ -894,11 +894,18 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(let n=0;n<5;n++){const log=mesh(hearth,new T.CylinderGeometry(.065,.085,.48,7),mats.wood,(n-2)*.10,.23+(n%2)*.065,.03+(n%2)*.13);log.rotation.z=1.2;log.rotation.y=n*.65;mesh(hearth,new T.SphereGeometry(.055,6,4),emberMat,(n-2)*.11,.18,.22);}
  const hearthFire=new T.Group();hearth.add(hearthFire);
  const hearthClock={value:0},hearthMat=makeFlameMaterial(T,hearthClock,.40),hearthCoreMat=makeFlameMaterial(T,hearthClock,.22,true);
- for(let n=0;n<4;n++){const x=(n-1.5)*.135;mesh(hearthFire,new T.SphereGeometry(1,10,8).scale(.075,.20,.065).translate(0,.20,0),hearthMat,x,.25,.08);mesh(hearthFire,new T.SphereGeometry(1,8,6).scale(.038,.11,.04).translate(0,.11,0),hearthCoreMat,x,.24,.14);}
+ // V195: tapered, overlapping fire tongues with independent motion.
+ const fireTongues=[];
+ const tongue=(r,h)=>new T.LatheGeometry([[0,0],[r*.78,h*.07],[r,h*.19],[r*.78,h*.40],[r*.48,h*.65],[r*.18,h*.86],[0,h]].map(v=>new T.Vector2(...v)),12);
+ const outerGeo=tongue(.078,.40),innerGeo=tongue(.040,.22);
+ for(let n=0;n<7;n++){const x=(n%4-1.5)*.125+(n>=4?.045:0),z=n>=4?-.025:.11;
+ const f=mesh(hearthFire,outerGeo,hearthMat,x,.24,z);const k=mesh(hearthFire,innerGeo,hearthCoreMat,x,.24,z+.012);
+ fireTongues.push({f,k,n});}
+
  const hearthLight=new T.PointLight(0xff7730,0,2.2,2);hearthLight.position.set(0,.55,.44);hearth.add(hearthLight);
  house.add(hearth);registerOcclusion(hearth);
  colliders.push({x:hx-3.48,z:hz-3.35,w:.65,d:.475,floor:0});
- function updateHearth(time){hearthClock.value=time/1000;const p=rig.position;const active=p.y<1.6&&p.x>hx-7&&p.x<hx-2.65&&Math.abs(p.z-hz)<4;hearthFire.visible=active;hearthLight.intensity=active?1.5+.18*Math.sin(time*.013):0;}
+ function updateHearth(time){hearthClock.value=time/1000;for(const {f,k,n} of fireTongues){const t=time*.006+n*2.41;const h=.72+.20*Math.sin(t)+.10*Math.sin(t*1.81);f.scale.set(1,h,1);f.rotation.z=.10*Math.sin(t*.81);k.scale.set(1,.85+.14*Math.cos(t*1.21),1);k.rotation.z=f.rotation.z*.5;}const p=rig.position;const active=p.y<1.6&&p.x>hx-7&&p.x<hx-2.65&&Math.abs(p.z-hz)<4;hearthFire.visible=active;hearthLight.intensity=active?1.5+.18*Math.sin(time*.013):0;}
 
  function inside(x,z){return Math.abs(x-hx)<6.88&&Math.abs(z-hz)<3.88;}
  function stair(x,z){return Math.abs(x-hx-stairX)<.76&&z<=hz+2.65&&z>=hz-1.85;}
