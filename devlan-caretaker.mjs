@@ -222,7 +222,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(const x of [-.46,.46])for(const z of [-.35,.35])
   mesh(kitchenTable,metricBox(.10,.82,.10,1),mats.wood,x,.41,z);
  for(const z of [-1.0,1.0]){colliders.push({x:hx-5.45,z:hz+z,w:.24,d:.24,floor:0});local(house,mats.wood,-5.45,.46,z,.48,.12,.47);local(house,mats.wood,-5.45,.83,z+(z<0?-.2:.2),.48,.68,.09);for(const dx of [-.17,.17])for(const dz of [-.17,.17])local(house,mats.wood,-5.45+dx,.22,z+dz,.055,.44,.055);}
- for(const y of [1.65,2.15]){local(house,mats.wood,-6.45,y,-2.25,.48,.10,2.2);for(let i=0;i<5;i++)part(house,cyl,i%2?mats.iron:mats.stone,hx-6.45,y+.17,hz-3.1+i*.36,.11,.25,.11);}
+ for(const y of [1.65,2.15]){local(house,mats.wood,-6.45,y,-1.65,.48,.10,1.4);for(let i=0;i<5;i++)part(house,cyl,i%2?mats.iron:mats.stone,hx-6.45,y+.17,hz-2.19+i*.27,.11,.25,.11);}
 
  for(const y of [1.03,1.83])local(house,cabinetPaint,-5.45,y,-3.52,2.15,.05,.35);for(const x of [-6.5,-4.4])local(house,cabinetPaint,x,1.43,-3.52,.05,.85,.35);local(house,cabinetPaint,-5.45,1.43,-3.68,2.15,.85,.04);for(let i=0;i<3;i++){lp(house,cabinetPaint,-6.14+i*.69,1.43,-3.29,.62,.76,.045,"pensile");}
  // Entry coat rack and crooked pictures, dusty rug and boxes.
