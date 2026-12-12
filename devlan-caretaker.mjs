@@ -893,7 +893,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  // V196: DevLAN hearth, batched coals and soft procedural flame cards.
  const coalMat=new T.MeshStandardMaterial({color:0x493027,roughness:1,emissive:0x6e1403,emissiveIntensity:.42});
  const coal=new T.InstancedMesh(new T.IcosahedronGeometry(.035,1),coalMat,42);
- const coalDummy=new T.Object3D();let seed=196;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const coalDummy=new T.Object3D();let hearthSeed=196;const rnd=()=>{hearthSeed=(Math.imul(hearthSeed,1664525)+1013904223)>>>0;return hearthSeed/4294967296;};
  for(let i=0;i<42;i++){coalDummy.position.set((rnd()-.5)*.57,.155+rnd()*.035,(rnd()-.5)*.40+.04);coalDummy.rotation.set(rnd()*3,rnd()*3,rnd()*3);coalDummy.scale.set(.55+rnd()*.9,.35+rnd()*.45,.55+rnd()*.9);coalDummy.updateMatrix();coal.setMatrixAt(i,coalDummy.matrix);coal.setColorAt(i,new T.Color().setRGB(.28+rnd()*.45,.18+rnd()*.20,.13+rnd()*.12));}hearth.add(coal);
  const charMat=mats.wood.clone();charMat.color.set(0x554039);charMat.roughness=1;
  const endMat=new T.MeshStandardMaterial({color:0x35231b,roughness:1});
