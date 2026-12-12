@@ -287,20 +287,49 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
  for(let i=0;i<16;i++){const z=stairStart-(i+.5)*stepDepth,y=(i+1)*level/16;local(house,mats.wood,stairX,y+.019,z+stepDepth*.43,1.784,.034,.055);for(const d of [-1,1])L(house,baluster,mats.wood,stairX+d*.84,y,z,.65,1,.65);}
  // Kitchen: raised cabinet panels, handles, crockery and cookware.
  for(let i=0;i<3;i++){const x=-6.14+i*.69;}
- // Single rustic plate, pewter mug and bread board, entirely within the tabletop.
- const crockery=new T.MeshStandardMaterial({color:0x71604a,roughness:.88});
- const pewter=new T.MeshStandardMaterial({color:0x55534c,metalness:.65,roughness:.68});
- const crust=new T.MeshStandardMaterial({color:0x78502c,roughness:1});
- const plateProfile=new T.LatheGeometry([[0,.008],[.085,.008],[.12,.025],[.13,.037],[.126,.044],[.108,.033],[.075,.018],[0,.018]].map(([r,y])=>new T.Vector2(r,y)),24);
- const mugProfile=new T.LatheGeometry([[0,0],[.057,0],[.063,.012],[.057,.115],[.052,.12],[.047,.113],[.048,.018],[0,.018]].map(([r,y])=>new T.Vector2(r,y)),20);
- const breadGeo=new T.SphereGeometry(1,16,10);
- L(house,plateProfile,crockery,-5.88,.925,-.15,1,1,1);
- L(house,mugProfile,pewter,-5.36,.925,-.48,1,1,1);
- L(house,wheel,pewter,-5.285,.988,-.48,.035,.043,.035,0,0,0);
- local(house,mats.wood,-5.44,.925,-.13,.27,.025,.19);
- L(house,breadGeo,crust,-5.44,.984,-.13,.108,.045,.069);
-
- L(house,cyl,darkMetal,-5.83,.99,-.48,.16,.20,.16);L(house,wheel,darkMetal,-5.83,1.08,-.48,.16,.16,.16,Math.PI/2);local(house,darkMetal,-5.57,1.06,-.48,.25,.035,.045);
+ // V192: recognizable period cookware, scored bread and textured crockery.
+ function kitchenSurface(kind){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');let n=193;const r=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+  ctx.fillStyle=kind==='wood'?'#806044':kind==='bread'?'#ad7438':kind==='iron'?'#77736c':'#b8a78a';ctx.fillRect(0,0,256,256);
+  if(kind==='wood'){for(let i=0;i<380;i++){const y=r()*256;ctx.strokeStyle=i%3?'rgba(42,23,12,.23)':'rgba(220,173,110,.25)';ctx.lineWidth=.4+r()*2;ctx.beginPath();ctx.moveTo(-2,y);ctx.bezierCurveTo(70,y+8*r(),175,y-9*r(),258,y+4*r());ctx.stroke();}}
+  else {for(let i=0;i<11000;i++){const x=r()*256,y=r()*256;ctx.fillStyle=i%3?'rgba(45,28,15,.14)':'rgba(255,230,180,.21)';const a=.5+r()*(kind==='bread'?3:1.6);ctx.fillRect(x,y,a,a);}}
+  const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=anisotropy;return t;
+ }
+ const tableGrain=kitchenSurface('wood'),breadGrain=kitchenSurface('bread'),ironGrain=kitchenSurface('iron'),clayGrain=kitchenSurface('clay');
+ const tableFinish=new T.MeshStandardMaterial({map:tableGrain,bumpMap:tableGrain,bumpScale:.0018,roughness:.89});
+ const crockery=new T.MeshStandardMaterial({map:clayGrain,roughness:.71,metalness:0});
+ const rimClay=new T.MeshStandardMaterial({color:0x655343,roughness:.78});
+ const pewter=new T.MeshStandardMaterial({map:ironGrain,color:0xb8b3a5,metalness:.22,roughness:.65,bumpMap:ironGrain,bumpScale:.0005});
+ const potIron=new T.MeshStandardMaterial({map:ironGrain,color:0x9b9891,metalness:.23,roughness:.78,bumpMap:ironGrain,bumpScale:.001});
+ const crust=new T.MeshStandardMaterial({map:breadGrain,bumpMap:breadGrain,bumpScale:.003,roughness:1});
+ const flour=new T.MeshStandardMaterial({color:0xc9a16d,roughness:1});
+ const lathe=(p)=>new T.LatheGeometry(p.map(([r,y])=>new T.Vector2(r,y)),32);
+ const plateProfile=lathe([[0,.008],[.075,.008],[.112,.018],[.136,.032],[.139,.043],[.133,.049],[.119,.038],[.102,.024],[.072,.018],[0,.018]]);
+ const mugProfile=lathe([[0,0],[.052,0],[.065,.009],[.065,.105],[.061,.12],[.054,.122],[.051,.114],[.052,.017],[0,.017]]);
+ kitchenTable.traverse(o=>{if(o.isMesh)o.material=tableFinish;});
+ const topY=.905;
+ L(house,plateProfile,crockery,-5.89,topY+.004,-.12,1,1,1);
+ L(house,new T.TorusGeometry(.129,.0025,6,32),rimClay,-5.89,topY+.045,-.12,1,1,1,Math.PI/2);
+ L(house,mugProfile,pewter,-5.28,topY+.004,-.49,1,1,1);
+ L(house,new T.TorusGeometry(.044,.007,8,24),pewter,-5.207,topY+.067,-.49,.77,1,1);
+ // Chestnut cutting board and irregular, flattened loaf.
+ L(house,new T.BoxGeometry(.30,.024,.20),tableFinish,-5.43,topY+.014,-.10,1,1,1);
+ const loaf=new T.SphereGeometry(1,32,20),lpv=loaf.attributes.position;
+ for(let j=0;j<lpv.count;j++){let x=lpv.getX(j),y=lpv.getY(j),z=lpv.getZ(j);const k=1+.025*Math.sin(x*13+z*9)*Math.cos(y*11);lpv.setXYZ(j,x*.125*k,Math.max(-.030,y*.059*k),z*.079*k);}
+ loaf.computeVertexNormals();
+ const breadY=topY+.059;L(house,loaf,crust,-5.43,breadY,-.10,1,1,1);
+ for(const dx of [-.060,0,.060]){const pts=[];for(let j=0;j<=12;j++){const t=j/12,z=(t-.5)*.090,x=dx+z*.35;const y=.059*Math.sqrt(Math.max(0,1-(x/.125)**2-(z/.079)**2))+.002;pts.push(new T.Vector3(x,y,z));}L(house,new T.TubeGeometry(new T.CatmullRomCurve3(pts),12,.0034,6,false),flour,-5.43,breadY,-.10,1,1,1);}
+ // Rounded cast-iron stockpot with a distinct lid, knob, two open handles and raised rim.
+ const px=-5.87,pz=-.51,py=topY+.004;
+ const potBody=lathe([[0,0],[.098,0],[.126,.018],[.143,.047],[.147,.116],[.14,.167],[.153,.177],[.153,.187],[.141,.189],[.133,.171],[.132,.047],[.10,.015],[0,.015]]);
+ const potLid=lathe([[0,.028],[.035,.030],[.080,.025],[.125,.012],[.153,.003],[.155,0],[.149,-.005],[0,-.005]]);
+ L(house,potBody,potIron,px,py,pz,1,1,1);
+ L(house,potLid,potIron,px,py+.194,pz,1,1,1);
+ L(house,new T.TorusGeometry(.149,.004,6,32),pewter,px,py+.183,pz,1,1,1,Math.PI/2);
+ L(house,new T.CylinderGeometry(.010,.014,.025,16),potIron,px,py+.235,pz,1,1,1);
+ L(house,new T.SphereGeometry(.025,16,10),potIron,px,py+.251,pz,1,.48,1);
+ const handleGeo=new T.TorusGeometry(.037,.008,8,24);
+ for(const side of [-1,1]){L(house,handleGeo,potIron,px+side*.165,py+.145,pz,1,.83,1,Math.PI/2);for(const dz of [-.029,.029])L(house,new T.SphereGeometry(.012,10,8),pewter,px+side*.137,py+.145,pz+dz,1,1,1);}
  // DevLAN: merge static imported fixtures by shared material, preserving UVs, normals and transforms.
  function batchBathAsset(root){
   root.updateWorldMatrix(true,true);
@@ -817,7 +846,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   const door=kit.getObjectByName('AntaBugnata');
   const drawerFace=kit.getObjectByName('FronteCassetto');
   if(!table||!door||!drawerFace)return;
-  kitchenTable.clear();table.position.set(0,0,0);kitchenTable.add(table);batchBathAsset(table);registerOcclusion(kitchenTable);
+  kitchenTable.clear();for(let i=0;i<5;i++){const plank=mesh(kitchenTable,new T.BoxGeometry(1.15,.13,.166),tableFinish,0,.84,-.34+i*.17);plank.rotation.y=0;}for(const x of [-.46,.46])for(const z of [-.35,.35])mesh(kitchenTable,new T.BoxGeometry(.10,.82,.10),tableFinish,x,.41,z);for(const z of [-.32,.32])mesh(kitchenTable,new T.BoxGeometry(.94,.12,.065),tableFinish,0,.73,z);for(const x of [-.43,.43])mesh(kitchenTable,new T.BoxGeometry(.065,.12,.64),tableFinish,x,.73,0);batchBathAsset(kitchenTable);registerOcclusion(kitchenTable);
   function applyFront(parent,prototype,x,y,z,w,h,depth=1){
    const face=prototype.clone(true);
    face.position.set(x,y,z);face.scale.set(w/.62,h/(prototype===door?.82:.26),depth);
