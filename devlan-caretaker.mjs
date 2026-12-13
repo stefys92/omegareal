@@ -1307,5 +1307,5 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
   });
   syncEntrance();dirty();
  }
- return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,occlusionStats:()=>({hidden:occlusionHidden,total:occlusionStatic.length}),setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {state,blocked,floor,target,setAim,update,inside,snapshot,restore,bakeBoxes:()=>[...new Set([...lampCells.values()].flat())].map(b=>{const c=b.getCenter(new T.Vector3()),d=b.getSize(new T.Vector3()).multiplyScalar(.5);return [c.x,c.y,c.z,d.x,d.y,d.z];}).filter(b=>b[4]>.23&&Math.max(b[3],b[5])<15),occlusionStats:()=>({hidden:occlusionHidden,total:occlusionStatic.length}),setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 }
