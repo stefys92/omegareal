@@ -106,7 +106,7 @@ export function createCaretaker({T,scene,rig,mode,worldBlocked,getViewCamera,max
     const key=ix+','+iz;if(!lampCells.has(key))lampCells.set(key,[]);lampCells.get(key).push(bounds);
    }
  }
- function B(parent,mat,x,y,z,w,h,d,solid=false,floor=0){registerLampBox(parent,x,y,z,w,h,d);if(tileSizes.has(mat))part(parent,metricBox(w,h,d,tileSizes.get(mat),Math.round((x-hx)*100)/100,Math.round(y*100)/100,Math.round((z-hz)*100)/100),mat,x,y,z,1,1,1);else part(parent,box,mat,x,y,z,w,h,d);if(mat===mats.wall&&(parent===house||parent===upper))facadeFace(parent,x,y,z,w,h,d);if(solid)colliders.push({x,z,w:w/2,d:d/2,floor});}
+ function B(parent,mat,x,y,z,w,h,d,solid=false,floor=0){/* V200: keep lower masonry top faces below the upper walking surface. */if(parent===house&&(mat===mats.wall||mat===mats.damp)&&Math.abs(y+h/2-level)<1e-6){h-=.012;y-=.006;}registerLampBox(parent,x,y,z,w,h,d);if(tileSizes.has(mat))part(parent,metricBox(w,h,d,tileSizes.get(mat),Math.round((x-hx)*100)/100,Math.round(y*100)/100,Math.round((z-hz)*100)/100),mat,x,y,z,1,1,1);else part(parent,box,mat,x,y,z,w,h,d);if(mat===mats.wall&&(parent===house||parent===upper))facadeFace(parent,x,y,z,w,h,d);if(solid)colliders.push({x,z,w:w/2,d:d/2,floor});}
  function local(parent,mat,x,y,z,w,h,d,solid=false,floor=0){B(parent,mat,hx+x,y,hz+z,w,h,d,solid,floor);}
  function wall(parent,x,z,w,d,y=0){local(parent,Math.abs(x)===2.65?mats.damp:mats.wall,x,y+1.5,z,w,3,d,true,y);}
  function mesh(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
