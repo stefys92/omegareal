@@ -317,7 +317,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   if(!mat?.isMeshStandardMaterial||darkMaterials.has(mat))return;
   darkMaterials.add(mat);
   const oldCompile=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-229';
+  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-230';
   mat.onBeforeCompile=function(shader,renderer){
    oldCompile.call(this,shader,renderer);
    if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return;
@@ -330,7 +330,10 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
     float dlUpper=smoothstep(2.48,3.0,vStairWorld.y);
     float dlStairs=(1.0-smoothstep(.92,1.44,abs(vStairWorld.x-41.48)))*(1.0-smoothstep(2.25,2.8,abs(vStairWorld.z-17.4)))*smoothstep(.16,.88,vStairWorld.y);
     float dlDark=dlInside*max(dlUpper,dlStairs);
-    outgoingLight*=mix(1.0,mix(.035,.80,stairLantern),dlDark);
+    // The ceiling and high beams should disappear completely without a held lantern.
+    float dlCeiling=dlInside*smoothstep(4.90,5.75,vStairWorld.y);
+    outgoingLight*=mix(1.0,mix(.018,.80,stairLantern),dlDark);
+    outgoingLight*=mix(1.0,mix(.015,1.0,stairLantern),dlCeiling);
     #include <opaque_fragment>`);
   };
   mat.needsUpdate=true;
