@@ -420,8 +420,8 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
  local(house,cabinetPaint,-5.45,2.03,-3.519,2.046,.029,.317);
  // Enamel strip above the basin corresponds to the offline task lighting.
  local(house,opal220,-5.45,1.599,-3.415,.627,.023,.059);
- // V224: sideboard against the window wall, drawers facing the kitchen.
- cabinet(house,-5.3,0,3.28,1.25,.8,.8,-1);
+ // V226: compact cabinet beside the window, clear of the curtains and walkway.
+ cabinet(house,-6.28,0,3.55,.62,.65,.38,-1);
  colliders.push({x:hx+4.84,z:hz-3.10,w:.958,d:.594,floor:0});
  colliders.push({x:hx+6.50,z:hz-1.60,w:.28,d:.38,floor:0});
  // Abandoned interior: framed doors, skirting, beams, worn furniture and clutter.
