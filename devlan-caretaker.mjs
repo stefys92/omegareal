@@ -317,7 +317,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   if(!mat?.isMeshStandardMaterial||darkMaterials.has(mat))return;
   darkMaterials.add(mat);
   const oldCompile=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-230';
+  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-232';
   mat.onBeforeCompile=function(shader,renderer){
    oldCompile.call(this,shader,renderer);
    if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return;
@@ -326,13 +326,13 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
    shader.fragmentShader='varying vec3 vStairWorld; uniform float stairLantern;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x;', 'outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x * (1.0-smoothstep(.50,2.85,vStairWorld.y)*step(abs(vStairWorld.x-40.0),7.0)*step(abs(vStairWorld.z-17.0),4.0));');
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    float dlInside=(1.0-smoothstep(6.78,7.08,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(3.77,4.06,abs(vStairWorld.z-17.0)));
-    float dlUpper=smoothstep(2.48,3.0,vStairWorld.y);
-    float dlStairs=(1.0-smoothstep(.92,1.44,abs(vStairWorld.x-41.48)))*(1.0-smoothstep(2.25,2.8,abs(vStairWorld.z-17.4)))*smoothstep(.16,.88,vStairWorld.y);
+    float dlInside=(1.0-smoothstep(6.95,7.20,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(4.10,4.28,abs(vStairWorld.z-17.0)));
+    float dlUpper=smoothstep(2.34,2.85,vStairWorld.y);
+    float dlStairs=(1.0-smoothstep(1.36,1.63,abs(vStairWorld.x-41.48)))*smoothstep(12.82,13.02,vStairWorld.z)*(1.0-smoothstep(19.68,20.2,vStairWorld.z))*smoothstep(.12,.72,vStairWorld.y);
     float dlDark=dlInside*max(dlUpper,dlStairs);
     // The ceiling and high beams should disappear completely without a held lantern.
     float dlCeiling=dlInside*smoothstep(4.90,5.75,vStairWorld.y);
-    outgoingLight*=mix(1.0,mix(.018,.80,stairLantern),dlDark);
+    outgoingLight*=mix(1.0,mix(.004,.80,stairLantern),dlDark);
     outgoingLight*=mix(1.0,mix(.015,1.0,stairLantern),dlCeiling);
     #include <opaque_fragment>`);
   };
@@ -1540,7 +1540,7 @@ hearthFire.add(fireVolume(T,hearthClock,decor221.lite));
  if(!below){const hit=aim(movingTargets,2.6);const a=hit&&moving.find(a=>{let o=hit.object;while(o){if(o===a.g||(a===front&&o===rightLeaf))return true;o=o.parent;}return false;});if(a&&!a.cellar)return {object:a.g,label:(a.open?"Chiudi ":"Apri ")+a.label+" — E",action:()=>{a.open=!a.open;}};}
  if(near(cx,cz-1.4,0,1.6)&&!state.coachOpen)return {object:coachDoor,label:'Apri lo sportello della carrozza — E',action:()=>{state.coachOpen=true;dirty();}};
  for(const [id,it] of Object.entries(items))if(id!=='lente'&&id!=='fiammiferi'&&id!=='tenaglie'&&!state[id]&&(id!=='lanterna'||state.coachOpen)&&(id!=='tenaglie'&&id!=='straccio'||state.lit&&y>2.6)&&near(it.x,it.z,id==='tenaglie'||id==='straccio'?level:0)){return {object:it.g,label:'Raccogli '+(id==='straccio'?'la spugna e il panno':id)+' — E / grilletto VR / tocca',action:()=>{state[id]=true;it.g.visible=false;dirty();}};}
- if((stair(x,z)||Math.abs(x-hx-stairX)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?(mode!=='vr'&&!controller&&!state.fiammiferi?'Non hai i fiammiferi — cercali':'È troppo buio. Accendi la lanterna.'):'È troppo buio. Trova la lanterna.'};
+ if((stair(x,z)||Math.abs(x-hx-stairX)<1.1&&Math.abs(z-(hz+3.55))<1.1)&&!state.lit)return {label:state.lanterna?(mode!=='vr'&&!controller&&!state.fiammiferi?'Non hai i fiammiferi — cercali':'Stanza troppo buia. Accendi la lanterna.'):'Stanza troppo buia. Trova la lanterna.'};
  if(!below&&(near(hx+4.86,hz-3.53,0,1.2)||near(hx+6.68,hz-1.60,0,1.0)||
     (near(hx-5.45,hz-2.9,0,1.2)&&aim(basinTarget,2.1))))return {label:'Rubinetto rotto'};
  if(!below&&near(hx-5.45,hz-2.68,0,1.35))return {object:drawer,label:(state.drawer?'Chiudi':'Apri')+' il cassetto — E / grilletto VR / tocca',action:()=>{state.drawer=!state.drawer;dirty();}};
