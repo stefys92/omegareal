@@ -116,17 +116,33 @@ export function stream(T,scene,kit){
 }
 
 export function bowlWater(T,root){
-  // WC local coordinates after rebasing the porcelain around its own pivot.
-  const bowl=new T.Mesh(new T.CircleGeometry(1,48),new T.MeshStandardMaterial({
-    color:0x708e8a,emissive:0x101915,roughness:.14,metalness:.16,
-    opacity:.81,transparent:true,depthWrite:false,side:T.DoubleSide
+  // Visible, shallow water inside the Victorian porcelain bowl; no extra lights.
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  const pool=ctx.createRadialGradient(114,113,8,128,128,128);
+  pool.addColorStop(0,'#426d6d');pool.addColorStop(.58,'#6e9391');
+  pool.addColorStop(.86,'#527c7e');pool.addColorStop(.97,'#b3c9c1');pool.addColorStop(1,'#47696a');
+  ctx.fillStyle=pool;ctx.fillRect(0,0,256,256);
+  // Soft window reflection and a few quiet, imperfect surface ripples.
+  ctx.save();ctx.translate(128,128);ctx.rotate(-.30);
+  const gleam=ctx.createLinearGradient(-95,0,75,0);
+  gleam.addColorStop(0,'rgba(239,244,218,0)');gleam.addColorStop(.47,'rgba(222,239,228,.40)');gleam.addColorStop(1,'rgba(239,244,218,0)');
+  ctx.fillStyle=gleam;ctx.beginPath();ctx.ellipse(-18,-31,94,23,-.14,0,Math.PI*2);ctx.fill();
+  for(let i=0;i<4;i++){ctx.beginPath();ctx.ellipse(-8,7,30+i*20,13+i*11,.12,.19+i*.20,2.1+i*.12);ctx.lineWidth=1.6-i*.22;ctx.strokeStyle='rgba(232,246,236,'+(.34-i*.054)+')';ctx.stroke();}
+  ctx.restore();
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const bowl=new T.Mesh(new T.CircleGeometry(1,64),new T.MeshStandardMaterial({
+    map,color:0xffffff,emissive:0x81b3b0,emissiveMap:map,emissiveIntensity:.32,
+    roughness:.17,metalness:.08,opacity:.97,transparent:true,depthWrite:true,side:T.DoubleSide
   }));
   bowl.name='Acqua nella tazza';bowl.rotation.x=-Math.PI/2;
-  bowl.position.set(0,.353,.070);bowl.scale.set(.196,.235,1);root.add(bowl);
-  const edge=new T.Mesh(new T.TorusGeometry(1,.009,5,40),new T.MeshStandardMaterial({
-    color:0x99b3ae,metalness:.27,roughness:.14
+  // Raise the existing water line by 3.2 cm without touching the seat.
+  bowl.position.set(0,.385,.070);bowl.scale.set(.196,.235,1);root.add(bowl);
+  const edge=new T.Mesh(new T.TorusGeometry(1,.008,5,64),new T.MeshStandardMaterial({
+    color:0x9abdb7,emissive:0x314e4a,emissiveIntensity:.4,metalness:.12,roughness:.22,
+    transparent:true,opacity:.67,depthWrite:false
   }));
-  edge.scale.set(.779,.754,.21);edge.position.z=.001;bowl.add(edge);
+  edge.scale.set(.94,.94,.18);edge.position.z=.002;bowl.add(edge);
 }
 
 // Single volume bounded by the firebox, from the entry face to the exit face.
