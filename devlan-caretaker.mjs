@@ -157,24 +157,26 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
  function panel(parent,mat,x,y,z,w,h,d,label,slide=false){const g=new T.Group();g.position.set(x-w/2,y,z);parent.add(g);const face=mesh(g,metricBox(w,h,d,tileSizes.get(mat)||1.2),mat,w/2,0,0);mesh(g,new T.BoxGeometry(.09,.045,.055),mats.iron,w-.13,0,d/2+.025);const a={g,x,y,z,w,h,d,label,slide,open:false};if(['armadio','pensile','anta cucina','anta inferiore'].includes(label))a.openRotation=-Math.PI*.94;
  moving.push(a);movingTargets.push(g);return a;}
  function lp(parent,mat,x,y,z,w,h,d,label,slide=false){return panel(parent,mat,hx+x,y,hz+z,w,h,d,label,slide);}
- function cabinet(parent,x,y,z,w,h,d){
+ function cabinet(parent,x,y,z,w,h,d,facing=1){
+  // Mirror the axis-aligned carcass when it faces into the room from the opposite wall.
+  const place=(parent,mat,px,py,pz,ww,hh,dd)=>local(parent,mat,x+facing*(px-x),py,z+facing*(pz-z),ww,hh,dd);
   const t=.045,body=parent===upper?timber:cabinetPaint;
-  for(const sign of [-1,1])local(parent,body,x+sign*(w-t)/2,y+h/2,z,t,h,d);
-  for(const yy of [t/2,h-t/2])local(parent,body,x,y+yy,z,w-2*t,t,d);
-  local(parent,body,x,y+h/2,z-d/2+t/2,w-2*t,h-2*t,t);
+  for(const sign of [-1,1])place(parent,body,x+sign*(w-t)/2,y+h/2,z,t,h,d);
+  for(const yy of [t/2,h-t/2])place(parent,body,x,y+yy,z,w-2*t,t,d);
+  place(parent,body,x,y+h/2,z-d/2+t/2,w-2*t,h-2*t,t);
   colliders.push({x:hx+x,z:hz+z,w:w/2,d:d/2,floor:y});
   const dh=Math.min(.30,h*.38),dw=w-2*t-.016,dd=d-.09;
   const frontZ=z+d/2,caseH=h-dh-.027;
-  local(parent,body,x,y+caseH/2,frontZ+.009,w-.035,caseH-.018,.04);
-  local(parent,timber,x,y+h-dh-.04,z,w-2*t,.026,d-.09);
+  place(parent,body,x,y+caseH/2,frontZ+.009,w-.035,caseH-.018,.04);
+  place(parent,timber,x,y+h-dh-.04,z,w-2*t,.026,d-.09);
   // Recessed lower panel with raised stiles, plinth and lip.
   for(const side of [-1,1]){
-   local(parent,body,x+side*(w*.5-.057),y+caseH/2,frontZ+.036,.055,caseH-.039,.026);
-   local(parent,body,x,y+caseH/2+side*(caseH*.5-.058),frontZ+.037,w-.171,.069,.023);
+   place(parent,body,x+side*(w*.5-.057),y+caseH/2,frontZ+.036,.055,caseH-.039,.026);
+   place(parent,body,x,y+caseH/2+side*(caseH*.5-.058),frontZ+.037,w-.171,.069,.023);
   }
-  local(parent,timber,x,y+.047,frontZ+.032,w+.01,.079,.081);
-  local(parent,timber,x,y+h-.032,frontZ+.032,w+.032,.046,.069);
-  const g=new T.Group();g.position.set(hx+x,y+h-dh/2-.025,hz+z);parent.add(g);
+  place(parent,timber,x,y+.047,frontZ+.032,w+.01,.079,.081);
+  place(parent,timber,x,y+h-.032,frontZ+.032,w+.032,.046,.069);
+  const g=new T.Group();g.position.set(hx+x,y+h-dh/2-.025,hz+z);g.rotation.y=facing===-1?Math.PI:0;parent.add(g);
   const tray=new T.Group();g.add(tray);
   const piece=(px,py,pz,ww,hh,depth)=>mesh(tray,metricBox(ww,hh,depth,1.26,x+px,y+py,z+pz,'rail'),timber,px,py,pz);
   piece(0,-dh/2+.021,.017,dw,.031,dd+.034);
@@ -183,7 +185,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   batchBathAsset(tray);
   mesh(g,metricBox(w-.035,dh-.059,.034,1.35),body,0,0,d/2+.02);
   mesh(g,new T.BoxGeometry(Math.min(.18,w*.36),.035,.06),brass,0,0,d/2+.065);
-  const a={g,x:hx+x,y:g.position.y,z:hz+z,w,d,h:dh,label:'cassetto del mobile',slide:true,travel:Math.min(.36,dd*.69),open:false};
+  const a={g,x:hx+x,y:g.position.y,z:hz+z,w,d,h:dh,label:'cassetto del mobile',slide:true,travel:facing*Math.min(.36,dd*.69),open:false};
   moving.push(a);movingTargets.push(g);
  }
  const canopyLeaf=leafGeo.clone().translate(0,.5,0);
@@ -418,7 +420,8 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
  local(house,cabinetPaint,-5.45,2.03,-3.519,2.046,.029,.317);
  // Enamel strip above the basin corresponds to the offline task lighting.
  local(house,opal220,-5.45,1.599,-3.415,.627,.023,.059);
- cabinet(house,-5.3,0,1.9,1.25,.8,.8);
+ // V224: sideboard against the window wall, drawers facing the kitchen.
+ cabinet(house,-5.3,0,3.28,1.25,.8,.8,-1);
  colliders.push({x:hx+4.84,z:hz-3.10,w:.958,d:.594,floor:0});
  colliders.push({x:hx+6.50,z:hz-1.60,w:.28,d:.38,floor:0});
  // Abandoned interior: framed doors, skirting, beams, worn furniture and clutter.
