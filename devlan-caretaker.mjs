@@ -317,13 +317,14 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   if(!mat?.isMeshStandardMaterial||darkMaterials.has(mat))return;
   darkMaterials.add(mat);
   const oldCompile=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-234';
+  const stairGeometryFlag=mat===joinMaterials.Oak||mat===joinMaterials.Brass||mat===walnut220||mat===mats.wood?1:0;
+  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-235-'+stairGeometryFlag;
   mat.onBeforeCompile=function(shader,renderer){
    oldCompile.call(this,shader,renderer);
    if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return;
-   shader.uniforms.stairLantern=stairLantern;
+   shader.uniforms.stairLantern=stairLantern;shader.uniforms.stairGeometry={value:stairGeometryFlag};
    shader.vertexShader='varying vec3 vStairWorld; varying float vStairFaceY;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvStairWorld=(modelMatrix*vec4(transformed,1.0)).xyz;\nvStairFaceY=normalize(mat3(modelMatrix)*objectNormal).y;');
-   shader.fragmentShader='varying vec3 vStairWorld; varying float vStairFaceY; uniform float stairLantern;\n'+shader.fragmentShader;
+   shader.fragmentShader='varying vec3 vStairWorld; varying float vStairFaceY; uniform float stairLantern; uniform float stairGeometry;\n'+shader.fragmentShader;
    shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x;', 'outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x * (1.0-smoothstep(2.95,3.10,vStairWorld.y)*step(abs(vStairWorld.x-40.0),7.0)*step(abs(vStairWorld.z-17.0),4.0));');
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float dlInside=(1.0-smoothstep(6.95,7.20,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(4.10,4.28,abs(vStairWorld.z-17.0)));
@@ -332,10 +333,10 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
     // The faces seen from the ground floor must retain their normal lighting.
     float dlDownFace=smoothstep(.15,.55,-vStairFaceY)*(1.0-smoothstep(2.98,3.08,vStairWorld.y));
     float dlRampY=clamp((19.65-vStairWorld.z)*(.6666667),0.0,3.0);
-    float dlStepWidth=1.0-smoothstep(.82,.98,abs(vStairWorld.x-41.48));
+    float dlStepWidth=1.0-smoothstep(1.02,1.20,abs(vStairWorld.x-41.48));
     float dlStepRun=smoothstep(15.08,15.25,vStairWorld.z)*(1.0-smoothstep(19.55,19.70,vStairWorld.z));
-    float dlStepSurface=1.0-smoothstep(.12,.30,abs(vStairWorld.y-dlRampY));
-    float dlStairs=dlStepWidth*dlStepRun*dlStepSurface*smoothstep(-.18,.18,vStairFaceY)*smoothstep(.35,1.65,vStairWorld.y);
+    float dlStepSurface=smoothstep(dlRampY-.20,dlRampY-.06,vStairWorld.y)*(1.0-smoothstep(dlRampY+1.24,dlRampY+1.40,vStairWorld.y));
+    float dlStairs=stairGeometry*dlStepWidth*dlStepRun*dlStepSurface*smoothstep(.55,1.50,dlRampY);
     float dlUnderRamp=(1.0-smoothstep(1.37,1.65,abs(vStairWorld.x-41.48)))*smoothstep(15.05,15.25,vStairWorld.z)*(1.0-smoothstep(19.65,19.85,vStairWorld.z))*(1.0-smoothstep(dlRampY-.22,dlRampY-.06,vStairWorld.y));
     float dlProtected=max(dlDownFace,dlUnderRamp);
     float dlDark=dlInside*max(dlUpper,dlStairs)*(1.0-dlProtected);
