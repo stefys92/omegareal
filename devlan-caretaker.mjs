@@ -317,7 +317,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   if(!mat?.isMeshStandardMaterial||darkMaterials.has(mat))return;
   darkMaterials.add(mat);
   const oldCompile=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-233';
+  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-234';
   mat.onBeforeCompile=function(shader,renderer){
    oldCompile.call(this,shader,renderer);
    if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return;
@@ -328,10 +328,14 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float dlInside=(1.0-smoothstep(6.95,7.20,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(4.10,4.28,abs(vStairWorld.z-17.0)));
     float dlUpper=smoothstep(2.95,2.995,vStairWorld.y);
-    float dlStairs=(1.0-smoothstep(1.36,1.63,abs(vStairWorld.x-41.48)))*smoothstep(12.82,13.02,vStairWorld.z)*(1.0-smoothstep(19.68,20.2,vStairWorld.z))*smoothstep(.12,.72,vStairWorld.y);
+    // Only the physical staircase is shaded below the upper floor. Never darken a rectangular region on the ground-floor walls.
     // The faces seen from the ground floor must retain their normal lighting.
     float dlDownFace=smoothstep(.15,.55,-vStairFaceY)*(1.0-smoothstep(2.98,3.08,vStairWorld.y));
     float dlRampY=clamp((19.65-vStairWorld.z)*(.6666667),0.0,3.0);
+    float dlStepWidth=1.0-smoothstep(.82,.98,abs(vStairWorld.x-41.48));
+    float dlStepRun=smoothstep(15.08,15.25,vStairWorld.z)*(1.0-smoothstep(19.55,19.70,vStairWorld.z));
+    float dlStepSurface=1.0-smoothstep(.12,.30,abs(vStairWorld.y-dlRampY));
+    float dlStairs=dlStepWidth*dlStepRun*dlStepSurface*smoothstep(-.18,.18,vStairFaceY)*smoothstep(.35,1.65,vStairWorld.y);
     float dlUnderRamp=(1.0-smoothstep(1.37,1.65,abs(vStairWorld.x-41.48)))*smoothstep(15.05,15.25,vStairWorld.z)*(1.0-smoothstep(19.65,19.85,vStairWorld.z))*(1.0-smoothstep(dlRampY-.22,dlRampY-.06,vStairWorld.y));
     float dlProtected=max(dlDownFace,dlUnderRamp);
     float dlDark=dlInside*max(dlUpper,dlStairs)*(1.0-dlProtected);
