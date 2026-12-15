@@ -317,19 +317,24 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   if(!mat?.isMeshStandardMaterial||darkMaterials.has(mat))return;
   darkMaterials.add(mat);
   const oldCompile=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-232';
+  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-233';
   mat.onBeforeCompile=function(shader,renderer){
    oldCompile.call(this,shader,renderer);
    if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return;
    shader.uniforms.stairLantern=stairLantern;
-   shader.vertexShader='varying vec3 vStairWorld;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvStairWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
-   shader.fragmentShader='varying vec3 vStairWorld; uniform float stairLantern;\n'+shader.fragmentShader;
-   shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x;', 'outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x * (1.0-smoothstep(.50,2.85,vStairWorld.y)*step(abs(vStairWorld.x-40.0),7.0)*step(abs(vStairWorld.z-17.0),4.0));');
+   shader.vertexShader='varying vec3 vStairWorld; varying float vStairFaceY;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvStairWorld=(modelMatrix*vec4(transformed,1.0)).xyz;\nvStairFaceY=normalize(mat3(modelMatrix)*objectNormal).y;');
+   shader.fragmentShader='varying vec3 vStairWorld; varying float vStairFaceY; uniform float stairLantern;\n'+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x;', 'outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x * (1.0-smoothstep(2.95,3.10,vStairWorld.y)*step(abs(vStairWorld.x-40.0),7.0)*step(abs(vStairWorld.z-17.0),4.0));');
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
     float dlInside=(1.0-smoothstep(6.95,7.20,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(4.10,4.28,abs(vStairWorld.z-17.0)));
-    float dlUpper=smoothstep(2.34,2.85,vStairWorld.y);
+    float dlUpper=smoothstep(2.95,2.995,vStairWorld.y);
     float dlStairs=(1.0-smoothstep(1.36,1.63,abs(vStairWorld.x-41.48)))*smoothstep(12.82,13.02,vStairWorld.z)*(1.0-smoothstep(19.68,20.2,vStairWorld.z))*smoothstep(.12,.72,vStairWorld.y);
-    float dlDark=dlInside*max(dlUpper,dlStairs);
+    // The faces seen from the ground floor must retain their normal lighting.
+    float dlDownFace=smoothstep(.15,.55,-vStairFaceY)*(1.0-smoothstep(2.98,3.08,vStairWorld.y));
+    float dlRampY=clamp((19.65-vStairWorld.z)*(.6666667),0.0,3.0);
+    float dlUnderRamp=(1.0-smoothstep(1.37,1.65,abs(vStairWorld.x-41.48)))*smoothstep(15.05,15.25,vStairWorld.z)*(1.0-smoothstep(19.65,19.85,vStairWorld.z))*(1.0-smoothstep(dlRampY-.22,dlRampY-.06,vStairWorld.y));
+    float dlProtected=max(dlDownFace,dlUnderRamp);
+    float dlDark=dlInside*max(dlUpper,dlStairs)*(1.0-dlProtected);
     // The ceiling and high beams should disappear completely without a held lantern.
     float dlCeiling=dlInside*smoothstep(4.90,5.75,vStairWorld.y);
     outgoingLight*=mix(1.0,mix(.004,.80,stairLantern),dlDark);
