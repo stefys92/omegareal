@@ -1,7 +1,7 @@
 import {bowlWater,fireVolume,bridgeBlocked,bridgeFloor} from './devlan-ambienti.mjs?v=221';
 import salaBake from './devlan-sala.mjs?v=220';
 import {buildSparks,moveSparks} from './devlan-actions.mjs?v=212';
-import {makeGardenShed,bakedWorkshopLight} from './devlan-shed.mjs?v=220';
+import {makeGardenShed,bakedWorkshopLight} from './devlan-shed.mjs?v=222';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {boltCutters,matchbox} from './devlan-pickups.mjs?v=102';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -473,7 +473,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   }
   return g;
  });
- const pantryMap=new T.CanvasTexture(pantryCanvas);pantryMap.colorSpace=T.SRGBColorSpace;pantryMap.anisotropy=anisotropy;
+ const pantryMap=new T.CanvasTexture(pantryCanvas);const pantryEnglish=['SALT','BARLEY','COFFEE','RICE','SAGE','PEPPER','TEA','FLOUR','ANISE','BAY LEAF'];function redrawPantryLabels(){const en=document.documentElement.lang==='en';pantryNames.forEach((name,id)=>{pantryInk.save();pantryInk.translate((id%2)*512,Math.floor(id/2)*200);pantryInk.fillStyle='#c9b68e';pantryInk.fillRect(72,69,112,59);pantryInk.fillStyle='#4b3929';pantryInk.textAlign='center';pantryInk.font='bold 22px Georgia';pantryInk.fillText(en?pantryEnglish[id]:name,128,104,108);pantryInk.restore();});pantryMap.needsUpdate=true;}redrawPantryLabels();window.addEventListener('villa-language',redrawPantryLabels);pantryMap.colorSpace=T.SRGBColorSpace;pantryMap.anisotropy=anisotropy;
  const pantryGlaze=new T.MeshStandardMaterial({map:pantryMap,roughness:.48});
  const pantryTin=new T.MeshStandardMaterial({map:pantryMap,roughness:.69,metalness:.28});
  const pantryLid=new T.CylinderGeometry(.108,.106,.023,24);

@@ -91,8 +91,8 @@ export function makeGardenShed(T,root,mats,brass,mode,asset,aniso){
  ctx.fillStyle='#24342b';ctx.fillRect(0,0,768,160);
  ctx.strokeStyle='#c19c60';ctx.lineWidth=5;ctx.strokeRect(10,10,748,140);
  ctx.lineWidth=2;ctx.strokeRect(18,18,732,124);
- ctx.textAlign='center';ctx.fillStyle='#eddbac';ctx.font='bold 82px Georgia,serif';ctx.fillText('A T T R E Z Z I',384,108,628);
- const enamel=new T.CanvasTexture(sign);enamel.colorSpace=T.SRGBColorSpace;enamel.anisotropy=4;
+ 
+ const enamel=new T.CanvasTexture(sign);function redrawSign(){ctx.fillStyle='#24342b';ctx.fillRect(24,25,720,110);ctx.textAlign='center';ctx.fillStyle='#eddbac';ctx.font='bold 82px Georgia,serif';ctx.fillText(document.documentElement.lang==='en'?'T O O L S':'A T T R E Z Z I',384,108,628);enamel.needsUpdate=true;}redrawSign();window.addEventListener('villa-language',redrawSign);enamel.colorSpace=T.SRGBColorSpace;enamel.anisotropy=4;
  const signMat=new T.MeshStandardMaterial({map:enamel,roughness:.5,emissiveMap:enamel,emissive:0x9d7033,emissiveIntensity:.48});
  const nameplate=new T.Mesh(new T.PlaneGeometry(1.433,.304),signMat);
  nameplate.position.set(0,3.245,2.978);house.add(nameplate);
