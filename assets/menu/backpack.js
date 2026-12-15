@@ -32,10 +32,22 @@ export function createBackpack(T){
  mini('tenaglie',1,g=>{for(const d of [-1,1]){rod([d*.009,.019,0],[d*.039,-.062,0],.006,miniIron,g);rod([d*.009,.02,0],[d*.021,.055,0],.008,miniIron,g);rod([d*.031,-.04,0],[d*.043,-.069,0],.010,miniRed,g);}part(new T.SphereGeometry(.012,8,6),miniGold,0,.02,0,g);});
  mini('lanterna',2,g=>{for(const y of [-.045,.043])part(new T.CylinderGeometry(.032,.036,.012,8),miniIron,0,y,0,g);part(new T.CylinderGeometry(.027,.027,.077,10,1,true),miniGlass,0,0,0,g);for(let j=0;j<4;j++){const a=j*Math.PI/2;rod([Math.cos(a)*.03,-.04,Math.sin(a)*.03],[Math.cos(a)*.03,.04,Math.sin(a)*.03],.003,miniIron,g);}part(new T.CylinderGeometry(.010,.026,.02,8),miniGold,0,.054,0,g);part(new T.TorusGeometry(.016,.004,6,12,Math.PI),miniIron,0,.065,0,g);part(new T.CylinderGeometry(.009,.009,.035,8),miniWax,0,-.024,0,g);});
  mini('fiammiferi',3,g=>{box(0,0,0,.068,.095,.028,miniWood,g);box(0,0,.016,.06,.085,.003,miniRed,g);for(let i=0;i<3;i++){rod([-.018+i*.018,-.015,.02],[-.018+i*.018,.028,.02],.0025,miniWax,g);part(new T.SphereGeometry(.004,6,4),miniGold,-.018+i*.018,.028,.02,g);}});
- mini('straccio',4,g=>{for(let i=0;i<4;i++){const o=box(0,-.035+i*.021,0,.086,.022,.035,miniCloth,g);o.rotation.z=(i%2?.13:-.13);}});
+mini('straccio',4,g=>{
+ const pad=part(new T.SphereGeometry(1,12,8),miniGold,0,.015,0,g);
+ pad.scale.set(.045,.024,.021);
+ for(let i=0;i<3;i++){const o=box(0,-.035+i*.011,.006,.089,.012,.042,miniCloth,g);o.rotation.z=i%2?.09:-.11;}
+});
  mini('lente',6,g=>{part(new T.TorusGeometry(.029,.004,6,20),miniGold,0,.025,0,g);rod([0,-.004,0],[0,-.056,0],.006,miniGold,g);});
  mini('innaffiatoio',5,g=>{part(new T.CylinderGeometry(.033,.039,.068,10),miniIron,0,-.012,0,g);rod([.025,-.025,0],[.064,.035,0],.009,miniIron,g);part(new T.CylinderGeometry(.012,.008,.015,8),miniGold,.066,.038,0,g).rotation.z=-.55;const h=part(new T.TorusGeometry(.034,.005,6,14,Math.PI),miniIron,0,.020,0,g);h.rotation.z=Math.PI/2;});
  // Additional physical props, never flat icon planes.
+ mini('pala',7,g=>{
+  rod([0,-.021,0],[0,.043,0],.003,miniWood,g);
+  for(const d of [-1,1])rod([0,.042,0],[d*.013,.057,0],.002,miniIron,g);
+  rod([-.013,.057,0],[.013,.057,0],.003,miniWood,g);
+  const face=new T.Shape();face.moveTo(-.019,-.012);face.lineTo(.019,-.012);face.lineTo(.017,-.042);face.lineTo(0,-.055);face.lineTo(-.017,-.042);face.closePath();
+  part(new T.ExtrudeGeometry(face,{depth:.006,bevelEnabled:false}),miniIron,0,0,-.003,g);
+  rod([0,-.027,.004],[0,-.005,.004],.004,miniGold,g);
+ });
  mini('pozione',0,g=>{part(new T.SphereGeometry(.034,18,12),blue,0,-.015,0,g).scale.y=1.12;part(new T.CylinderGeometry(.013,.019,.042,12),blue,0,.032,0,g);part(new T.CylinderGeometry(.016,.015,.017,12),miniWood,0,.057,0,g);});
  mini('croce-spezzata',0,g=>{box(0,-.014,0,.018,.10,.018,miniWood,g);box(-.013,.028,0,.066,.018,.018,miniWood,g);box(.033,.037,0,.025,.018,.018,bronze,g).rotation.z=.22;});
  mini('mappa',0,g=>{const m=box(0,0,0,.083,.093,.009,paper,g);m.rotation.z=.13;for(const x of [-.043,.043])part(new T.CylinderGeometry(.008,.008,.10,12),paper,x,0,0,g);for(let i=0;i<4;i++)box(0,-.027+i*.016,.006,.054,.002,.001,miniWood,g).rotation.z=.12;});
@@ -57,5 +69,10 @@ export function createBackpack(T){
  function warm(on){root.visible=on;for(const m of Object.values(miniature))m.visible=on;}
 
  let openness=0,last='',time=0;function update(open,ids=[]){const now=performance.now(),dt=time?Math.min(.08,(now-time)/1000):.016;time=now;openness=T.MathUtils.lerp(openness,open?1:0,1-Math.exp(-dt*12));root.visible=open||openness>.035;root.scale.setScalar(.78+.22*openness);lid.rotation.x=-openness*1.9;setOwned(ids);for(const [id,m] of Object.entries(miniature)){m.visible=ids.slice(0,8).includes(id);if(root.visible&&m.visible){m.rotation.y=now*.00085;m.rotation.x=.14;}}const count=ownedIds.size;const text=count>0?`${count} oggett${count===1?'o':'i'} nello zaino`:'Zaino vuoto';if(text!==last){last=text;labelCtx.clearRect(0,0,512,128);labelCtx.fillStyle='#20120ded';labelCtx.fillRect(5,5,502,118);labelCtx.strokeStyle='#c19a60';labelCtx.lineWidth=4;labelCtx.strokeRect(5,5,502,118);labelCtx.textAlign='center';labelCtx.fillStyle='#f0d7a2';labelCtx.font='32px Georgia';labelCtx.fillText(text,256,49);labelCtx.font='23px sans-serif';labelCtx.fillText('X / Y · Chiudi zaino',256,91);labelTex.needsUpdate=true;}}
- return {root,update,warm};
+ function setCleaningKit(group){
+  const pair=miniature.straccio;pair.clear();
+  group.getObjectByName('Tools_Rag').position.set(.041,-.028,.018);
+  pair.add(group);normalize(pair);
+ }
+ return {root,update,warm,setCleaningKit};
 }

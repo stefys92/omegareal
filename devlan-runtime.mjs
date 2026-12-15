@@ -60,11 +60,33 @@ export function createLightBudget(T,scene,limit){
  const sources=[];scene.traverse(o=>{if(o.isPointLight)sources.push(o);});
  const pool=Array.from({length:limit},()=>{const l=new T.PointLight(0xffffff,0,1,2);l.castShadow=false;scene.add(l);return l;});
  for(const l of sources)l.visible=false;
- const p=new T.Vector3(),v=new T.Vector3();
- return {update(camera){camera.getWorldPosition(p);const ranked=[];
- for(const l of sources){if(l.intensity<=.015)continue;l.getWorldPosition(v);const d=v.distanceTo(p);const priority=l.userData.lightBudgetPriority===true;if(!priority&&l.distance>0&&d>l.distance+3)continue;
- ranked.push({l,priority,score:l.intensity/Math.max(1,d*d),position:v.clone()});}
- ranked.sort((a,b)=>Number(b.priority)-Number(a.priority)||b.score-a.score);pool.forEach((l,i)=>{const a=ranked[i];if(!a){l.intensity=0;return;}l.position.copy(a.position);l.color.copy(a.l.color);l.distance=a.l.distance;l.decay=a.l.decay;l.intensity=a.l.intensity;});
+ // Reuse positions and ranking records at headset refresh rates.
+ const p=new T.Vector3(),ranked=[];
+ const records=sources.map(l=>({l,position:new T.Vector3(),priority:false,score:0}));
+ function order(a,b){return Number(b.priority)-Number(a.priority)||b.score-a.score;}
+ return {update(camera){
+   camera.getWorldPosition(p);
+   ranked.length=0;
+   for(const record of records){
+     const {l,position}=record;
+     if(l.intensity<=.015)continue;
+     l.getWorldPosition(position);
+     const d2=position.distanceToSquared(p);
+     record.priority=l.userData.lightBudgetPriority===true;
+     if(!record.priority&&l.distance>0&&d2>(l.distance+3)**2)continue;
+     record.score=l.intensity/Math.max(1,d2);
+     ranked.push(record);
+   }
+   ranked.sort(order);
+   for(let i=0;i<pool.length;i++){
+     const target=pool[i],a=ranked[i];
+     if(!a){target.intensity=0;continue;}
+     target.position.copy(a.position);
+     target.color.copy(a.l.color);
+     target.distance=a.l.distance;
+     target.decay=a.l.decay;
+     target.intensity=a.l.intensity;
+   }
  },sources: sources.length,slots:limit};
 }
 export function createSceneProfiler(T,renderer,scene){
