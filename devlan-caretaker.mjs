@@ -338,7 +338,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   };
   mat.needsUpdate=true;
  }
- for(const m of [...Object.values(mats),...Object.values(joinMaterials),timber,walnut220,brass])darkenUpperMaterial(m);
+ for(const m of [...Object.values(mats),...Object.values(joinMaterials),timber,walnut220])darkenUpperMaterial(m);
  const joinery=[];
  salaAsset.traverse(o=>{if(o.isMesh)joinery.push(o);});
  for(const o of joinery){
@@ -425,7 +425,7 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
   local(house,workStone,-5.45+side*.7375,.97,-2.9,.675,.12,.8);
   local(house,workStone,-5.45,.97,-2.9+side*.335,.8,.12,.13);
  }
- const brass=agedFixture('ottone-brunito',.63);
+ const brass=agedFixture('ottone-brunito',.63);darkenUpperMaterial(brass);
  function applyFixtureBrass(piece){
   if(!/ottone/i.test(piece.material.name))return;
   if(!piece.geometry.attributes.uv)projectSurfaceUV(piece.geometry,.20);
