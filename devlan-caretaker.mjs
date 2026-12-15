@@ -314,20 +314,22 @@ export function createCaretaker({T,scene,rig,mode,shedAsset,lanternAsset,salaAss
  // upper rooms are dark until the player's physical lantern is lit and held.
  const stairLantern={value:0},darkMaterials=new WeakSet();
  function darkenUpperMaterial(mat){
-  if(!mat?.isMeshStandardMaterial||darkMaterials.has(mat))return;
+  // The facade, roofing and glazing have independent exterior lighting and must never receive the interior mask.
+  if(!mat?.isMeshStandardMaterial||mat===facadeMaterial||mat===mats.roof||mat.userData.dlWindow||darkMaterials.has(mat))return;
   darkMaterials.add(mat);
   const oldCompile=mat.onBeforeCompile,oldKey=mat.customProgramCacheKey();
   const stairGeometryFlag=mat===joinMaterials.Oak||mat===joinMaterials.Brass||mat===walnut220||mat===mats.wood?1:0;
-  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-235-'+stairGeometryFlag;
+  mat.customProgramCacheKey=()=>oldKey+'|stair-dark-236-'+stairGeometryFlag;
   mat.onBeforeCompile=function(shader,renderer){
    oldCompile.call(this,shader,renderer);
    if(!shader.vertexShader.includes('#include <project_vertex>')||!shader.fragmentShader.includes('#include <opaque_fragment>'))return;
    shader.uniforms.stairLantern=stairLantern;shader.uniforms.stairGeometry={value:stairGeometryFlag};
    shader.vertexShader='varying vec3 vStairWorld; varying float vStairFaceY;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvStairWorld=(modelMatrix*vec4(transformed,1.0)).xyz;\nvStairFaceY=normalize(mat3(modelMatrix)*objectNormal).y;');
    shader.fragmentShader='varying vec3 vStairWorld; varying float vStairFaceY; uniform float stairLantern; uniform float stairGeometry;\n'+shader.fragmentShader;
-   shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x;', 'outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x * (1.0-smoothstep(2.95,3.10,vStairWorld.y)*step(abs(vStairWorld.x-40.0),7.0)*step(abs(vStairWorld.z-17.0),4.0));');
+   shader.fragmentShader=shader.fragmentShader.replace('outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x;', 'outgoingLight += diffuseColor.rgb * vec3(1.,.594,.313) * vShedBake.x * (1.0-smoothstep(2.95,3.10,vStairWorld.y)*(1.0-smoothstep(6.91,7.0,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(3.91,4.0,abs(vStairWorld.z-17.0)))*(1.0-smoothstep(6.0,6.12,vStairWorld.y)));');
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    float dlInside=(1.0-smoothstep(6.95,7.20,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(4.10,4.28,abs(vStairWorld.z-17.0)));
+    // Both wall inner faces lie at 6.89 / 3.89 m; all outward faces are beyond 7 / 4 m.
+    float dlInside=(1.0-smoothstep(6.91,7.0,abs(vStairWorld.x-40.0)))*(1.0-smoothstep(3.91,4.0,abs(vStairWorld.z-17.0)))*(1.0-smoothstep(6.0,6.12,vStairWorld.y));
     float dlUpper=smoothstep(2.95,2.995,vStairWorld.y);
     // Only the physical staircase is shaded below the upper floor. Never darken a rectangular region on the ground-floor walls.
     // The faces seen from the ground floor must retain their normal lighting.
