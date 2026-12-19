@@ -12,6 +12,8 @@ public class MainActivity extends Activity {
     private static final String GAME = "https://stefys92.github.io/omegareal/index.html?mode=cel";
     private WebView web;
     private AlertDialog connectionError;
+    private int loadGeneration;
+    private boolean menuReady;
 
     private void fullscreen() {
         getWindow().getDecorView().setSystemUiVisibility(
@@ -20,7 +22,23 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
     }
     private void loadGame() {
+        loadGeneration++;
+        menuReady = false;
         web.loadUrl(GAME + "&launch=" + System.currentTimeMillis());
+    }
+    // The published web build may not emit the local APK's console readiness signal.
+    // Confirm the real menu is visible and the boot screen has completed.
+    private void checkMenuReady(final int generation) {
+        if (web == null || isFinishing() || menuReady || generation != loadGeneration) return;
+        web.evaluateJavascript("(function(){var boot=document.getElementById('villa-boot');var menu=document.getElementById('villa-menu');return !!(boot&&boot.hidden&&menu&&!menu.hidden&&menu.getClientRects().length>0&&menu.querySelector('button'));})()", result -> {
+            if (web == null || isFinishing() || generation != loadGeneration || menuReady) return;
+            if ("true".equals(result)) {
+                menuReady = true;
+                Log.i("OmegaReal", "OmegaReal menu ready");
+            } else {
+                web.postDelayed(() -> checkMenuReady(generation), 1500);
+            }
+        });
     }
     private void showConnectionError() {
         if (isFinishing() || (connectionError != null && connectionError.isShowing())) return;
@@ -51,16 +69,27 @@ public class MainActivity extends Activity {
                     "stefys92.github.io".equals(u.getHost()) && u.getPath() != null &&
                     u.getPath().startsWith("/omegareal/"));
             }
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                Uri u = Uri.parse(url);
+                if ("https".equals(u.getScheme()) && "stefys92.github.io".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/omegareal/")) checkMenuReady(loadGeneration);
+            }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) showConnectionError();
+                if (request.isForMainFrame()) {
+                    Log.e("OmegaReal", "Page load error: " + error.getDescription());
+                    showConnectionError();
+                }
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse error) {
-                if (request.isForMainFrame()) showConnectionError();
+                if (request.isForMainFrame()) {
+                    Log.e("OmegaReal", "Page HTTP error: " + error.getStatusCode());
+                    showConnectionError();
+                }
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(ConsoleMessage message) {
-                if ("OmegaReal menu ready".equals(message.message())) Log.i("OmegaReal", message.message());
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.e("OmegaReal", message.message());
                 return super.onConsoleMessage(message);
             }
         });
@@ -72,5 +101,5 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
     @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
-    @Override protected void onDestroy() { if (web != null) { web.stopLoading(); web.destroy(); } super.onDestroy(); }
+    @Override protected void onDestroy() { if (web != null) { loadGeneration++; web.stopLoading(); web.destroy(); web = null; } super.onDestroy(); }
 }
