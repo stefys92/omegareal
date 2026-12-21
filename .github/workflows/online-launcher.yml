@@ -28,8 +28,31 @@ jobs:
           rm -rf android/app/src/main/assets
           sed -i "s/applicationId = 'com.omegareal.cemetery'/applicationId = 'com.omegareal.cemetery.online'/" android/app/build.gradle
           sed -i 's/android:label="OmegaReal"/android:label="OmegaReal Online"/' android/app/src/main/AndroidManifest.xml
-          grep -F 'https://stefys92.github.io/omegareal/vr/' android/app/src/quest/java/com/omegareal/cemetery/MainActivity.java
-          grep -F 'https://stefys92.github.io/omegareal/index.html?mode=cel' android/app/src/phone/java/com/omegareal/cemetery/MainActivity.java
+          python3 - <<'PY'
+          from pathlib import Path
+          base = Path("android/app/src")
+          quest = base / "quest/java/com/omegareal/cemetery/MainActivity.java"
+          phone = base / "phone/java/com/omegareal/cemetery/MainActivity.java"
+          q = quest.read_text()
+          p = phone.read_text()
+          old_quest = '"https://stefys92.github.io/omegareal/vr/"'
+          new_quest = '"https://stefys92.github.io/omegareal-play/?mode=vr&launch="+System.currentTimeMillis()'
+          old_phone = 'https://stefys92.github.io/omegareal/index.html?mode=cel'
+          new_phone = 'https://stefys92.github.io/omegareal-play/index.html?mode=cel'
+          assert old_quest in q and old_phone in p and '"/omegareal/"' in p
+          quest.write_text(q.replace(old_quest, new_quest))
+          phone.write_text(p.replace(old_phone, new_phone).replace('"/omegareal/"', '"/omegareal-play/"'))
+          PY
+          grep -F 'https://stefys92.github.io/omegareal-play/?mode=vr' android/app/src/quest/java/com/omegareal/cemetery/MainActivity.java
+          grep -F 'https://stefys92.github.io/omegareal-play/index.html?mode=cel' android/app/src/phone/java/com/omegareal/cemetery/MainActivity.java
+      - name: Confirm live game includes the mill
+        run: |
+          set -e
+          curl --fail --silent --show-error --location --retry 3 "https://stefys92.github.io/omegareal-play/?mode=vr&launch=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/omega-live.html"
+          grep -F 'createMill(' "$RUNNER_TEMP/omega-live.html" > /dev/null
+          grep -Eo 'V[0-9]+' "$RUNNER_TEMP/omega-live.html" | sort -Vu | tail -10
+          curl --fail --silent --show-error --location --retry 3 "https://stefys92.github.io/omegareal-play/devlan-mulino.mjs?launch=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/omega-mill.mjs"
+          test -s "$RUNNER_TEMP/omega-mill.mjs"
       - name: Assemble lightweight APKs
         working-directory: android
         run: gradle assembleRelease -PbuildNumber=$GITHUB_RUN_NUMBER
@@ -67,4 +90,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "online-build.$GITHUB_RUN_NUMBER" dist/* --title "OmegaReal Online Launcher $GITHUB_RUN_NUMBER" --notes "Lightweight online Android and Meta Quest launchers. Internet connection required; game updates are published on the existing website." --target "$GITHUB_SHA" --latest=false
+          gh release create "online-build.$GITHUB_RUN_NUMBER" dist/* --title "OmegaReal Online Launcher $GITHUB_RUN_NUMBER" --notes "Lightweight online Android and Meta Quest launchers. Internet connection required; Loads the maintained omegareal-play site (mill included), without a fixed game version." --target "$GITHUB_SHA" --latest=false
