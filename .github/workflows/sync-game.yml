@@ -1,0 +1,83 @@
+name: Synchronize latest OmegaReal game
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-game.yml'
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: omegareal-game-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/checkout@v5
+        with:
+          repository: stefys92/omegareal-play
+          ref: main
+          path: .game-source
+          persist-credentials: false
+      - name: Synchronize game files, preserving platform-specific source
+        run: |
+          python3 - <<'PY'
+          import re, shutil, subprocess
+          from pathlib import Path
+          source = Path(".game-source")
+          def version(path):
+              html = path.read_text(encoding="utf-8")
+              match = re.search(r'CAPITOLO\s+IV\s*·\s*V(\d+)', html)
+              if not match:
+                  match = re.search(r'\bV(\d+)\b', html)
+              if not match:
+                  raise SystemExit(f"Cannot identify game version: {path}")
+              return int(match.group(1)), html
+          source_version, html = version(source / "index.html")
+          target_version, _ = version(Path("index.html"))
+          print(f"Source V{source_version}; destination V{target_version}")
+          if source_version < target_version:
+              raise SystemExit("Destination is newer: refusing to overwrite newer game")
+          if "createMill(" not in html or not (source / "devlan-mulino.mjs").is_file():
+              raise SystemExit("Source lacks expected mill: refusing to publish")
+          roots = {"assets", "cel", "pc", "vr", "musica", "sfondi", "textures", "foto tripla a"}
+          exact = {"index.html", "CREDITI-V68.md", ".nojekyll"}
+          raw = subprocess.check_output(["git", "-C", str(source), "ls-files", "-z"])
+          selected = []
+          for entry in raw.rstrip(b"\0").split(b"\0"):
+              if not entry:
+                  continue
+              relative = Path(entry.decode())
+              if relative.parts[0] in roots or str(relative) in exact or (len(relative.parts) == 1 and (relative.name.startswith("devlan-") and relative.suffix == ".mjs" or relative.suffix == ".mp3")):
+                  src = source / relative
+                  if src.is_symlink() or not src.is_file():
+                      raise SystemExit(f"Unexpected source entry: {relative}")
+                  relative.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, relative)
+                  if src.read_bytes() != relative.read_bytes():
+                      raise SystemExit(f"Copy verification failed: {relative}")
+                  selected.append(entry)
+          if not selected:
+              raise SystemExit("No game files selected")
+          subprocess.run(["git", "add", "--pathspec-from-file=-", "--pathspec-file-nul"], input=b"\0".join(selected)+b"\0", check=True)
+          print(f"Verified {len(selected)} game files, V{source_version}")
+          PY
+      - name: Commit and push only actual game updates
+        run: |
+          if git diff --cached --quiet; then
+            echo "Both repositories already match."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          SOURCE_SHA=$(git -C .game-source rev-parse --short HEAD)
+          git diff --cached --stat
+          git commit -m "Sync latest OmegaReal game from omegareal-play ($SOURCE_SHA)"
+          git push origin HEAD:main
