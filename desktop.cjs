@@ -10,7 +10,7 @@ protocol.registerSchemesAsPrivileged([{
 app.whenReady().then(() => {
   protocol.handle('omegareal', (request) => {
     const url = new URL(request.url);
-    const file = path.resolve(__dirname, '.' + decodeURIComponent(url.pathname));
+    const file = path.resolve(__dirname, url.pathname === '/' ? 'index.html' : '.' + decodeURIComponent(url.pathname));
     const relative = path.relative(__dirname, file);
     if (url.hostname !== 'game' || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
       return new Response(null, {status: 404});
@@ -23,6 +23,6 @@ app.whenReady().then(() => {
     webPreferences: {contextIsolation: true, nodeIntegration: false},
   });
   window.setMenuBarVisibility(false);
-  window.loadURL('omegareal://game/index.html?mode=pc&v=306');
+  window.loadURL('omegareal://game/index.html?mode=pc&v=307');
 });
 app.on('window-all-closed', () => app.quit());

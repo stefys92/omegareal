@@ -74,12 +74,18 @@ export function trackTimber(groups,oldX,oldY){
   }
 }
 
-// Remove only the low-detail bench lamp. Keep the other workshop fixtures.
+// Drop superseded bench pieces and the old timber across the new metal rims.
 export function clearBenchLamp(workshop){
   for(const mesh of workshop.children){
-    if(!/Workshop_(Glow|Iron|Brass)$/.test(mesh.name))continue;
+    if(!/Workshop_(Glow|Iron|Brass|Oak)$/.test(mesh.name))continue;
     const g=mesh.geometry,p=g.attributes.position,idx=g.index,keep=[];
-    const bench=i=>Math.abs(p.getX(i)+2.2)<.205&&Math.abs(p.getZ(i)+5)<.205&&p.getY(i)>-11&&p.getY(i)<-10.29;
+    const bench=i=>{
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      if(mesh.name==='Workshop_Oak'&&Math.abs(Math.abs(x)-2.95)<.62&&Math.abs(z+2.65)<.79&&Math.abs(y+10.81)<.071)return true;
+      if(mesh.name==='Workshop_Oak')return Math.abs(x+1.96)<.15&&Math.abs(z+5.99)<.55&&Math.abs(y+10.92)<.038;
+      if(mesh.name==='Workshop_Iron'&&Math.abs(x+1.935)<.334&&Math.abs(z+6.185)<.105&&Math.abs(y+10.92)<.041)return true;
+      return Math.abs(x+2.2)<.205&&Math.abs(z+5)<.205&&y>-11&&y<-10.29;
+    };
     for(let i=0;i<idx.count;i+=3){
       const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2);
       if(!bench(a)||!bench(b)||!bench(c))keep.push(a,b,c)

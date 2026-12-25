@@ -1,5 +1,5 @@
 import {loadCaretakerTexture} from './devlan-caretaker-quality.mjs?v=259';
-import {bindNightlow} from './devlan-nightlow.mjs?v=306';
+import {bindNightlow} from './devlan-nightlow.mjs?v=307';
 
 // Packed, metre-scale geometry. Only materials vary between the two bedrooms.
 export function furnishings(T,asset,mode,sponge){

@@ -116,12 +116,20 @@ function palette(mats){
   const brassTrim=metal(mats.Brass,0xffda92,.53,.42,0);
   const enamel=metal(mats.Oxide,0xffffff,.82,.22,.006);
   enamel.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    // Rust collects along seams and under the fan rim. Reuse the oxide sample.
+    shader.vertexShader='varying vec2 casing;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      casing=position.zy+vec2(5.52,-.939);
+    `);
+    shader.fragmentShader='varying vec2 casing;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec3 base=diffuseColor.rgb;
-      float bare=smoothstep(.058,.142,base.r-base.b);
-      vec3 paint=vec3(.033,.133,.119)*(.53+base.g*3.4);
-      diffuseColor.rgb=mix(paint,base*vec3(1.32,.97,.64),bare);
+      float rim=abs(length(casing+vec2(.32,0.))-.392);
+      vec2 edge=abs(abs(casing)-vec2(.76,.508));
+      float seam=1.-smoothstep(.0,.062,min(rim,min(edge.x,edge.y)));
+      float bare=smoothstep(.047,.132,base.r-base.b+.080*seam);
+      vec3 paint=vec3(.033,.133,.119)*(.45+base.g*4.3);
+      diffuseColor.rgb=mix(paint,base*vec3(1.5,.87,.49),bare);
     `);
   };
   return {iron,conduit,rust,black,brassTrim,enamel};
@@ -143,7 +151,10 @@ function pipework(room,{iron,conduit,rust,black,brassTrim}){
       const x=3.19+2*j;
       const R=r*1.39;
       pipe(black,x,y,z,R*.95,.025,24);
-      for(const s of [-1,1])pipe(rust,x+s*.034,y,z,R,.055,28);
+      for(const s of [-1,1]){
+        pipe(rust,x+s*.034,y,z,R,.055,20);
+        pipe(brassTrim,x+s*.063,y,z,r*1.14,.011,14);
+      }
       for(let k=0;k<6;k++){
         const a=k*PI/3;
         pipe(iron,x,y+1.18*r*Math.sin(a),z+1.18*r*Math.cos(a),Math.min(.018,r*.109),.16,6)
@@ -232,8 +243,14 @@ export function equipment(rooms,mats){
   box(enamel,15.791,.939,-5.52,.038,1.128,1.59);
   box(black,15.753,.949,-5.098,.041,.904,.595);
   box(enamel,15.728,.958,-5.098,.016,.868,.565);
-  for(const z of [-5.36,-4.837])for(const y of [.56,1.354])pipe(brassTrim,15.712,y,z,.015,.022,6);
-  for(const y of [.479,1.444])for(const z of [-6.25,-5.69,-5.38,-4.79])pipe(iron,15.761,y,z,.021,.033,6);
+  for(const z of [-5.36,-4.837])for(const y of [.56,1.354]){
+    pipe(rust,15.719,y,z,.022,.005,12);
+    pipe(brassTrim,15.712,y,z,.015,.022,6);
+  }
+  for(const y of [.479,1.444])for(const z of [-6.25,-5.69,-5.38,-4.79]){
+    pipe(rust,15.769,y,z,.033,.009,14);
+    pipe(iron,15.761,y,z,.021,.033,6);
+  }
   // Folded edges, shallow cooling slots and brass fasteners.
   box(iron,15.756,1.494,-5.52,.045,.045,1.59);
   for(let i=0;i<8;i++){

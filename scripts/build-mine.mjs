@@ -1,6 +1,7 @@
 // Run from the project root with meshoptimizer 1.1.1 and Three 0.170 installed.
 // Keep the original exports as sources and as fallback on systems without WASM.
 import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {MeshoptEncoder} from 'meshoptimizer';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -26,7 +27,7 @@ function rockNormals(position,normal){
   }
   return fixed;
 }
-function build(source,out){
+export function build(source,out){
   const file=fs.readFileSync(source),size=file.readUInt32LE(12);
   const doc=JSON.parse(file.toString('utf8',20,20+size));
   const parts=[],processed=new Map();
@@ -119,5 +120,7 @@ function build(source,out){
   fs.writeFileSync(out,result);
   console.log(out,{duplicates,empty,seams,before:file.length,after:result.length});
 }
-build('miniera276.glb','miniera305.glb');
-build('gallerie-275.glb','gallerie305.glb');
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
+  build('miniera276.glb','miniera305.glb');
+  build('gallerie-275.glb','gallerie305.glb');
+}
