@@ -1,4 +1,4 @@
-<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="./icon192.png"><title>Miniera XVII V304 · La Villa di Sangue</title>
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="./icon192.png"><title>Miniera XVII V305 · La Villa di Sangue</title>
 <script>(function transfer(){
  const url=new URL(location.href),target=url.searchParams.get('passaggio');
  let busy=false,cover,timer;
@@ -26,7 +26,7 @@
    busy=true;show(mine,true);
    const q=new URLSearchParams(location.search);
    for(const k of ['prova','refresh','retry'])q.delete(k);
-   q.set('passaggio',kind);q.set('v','304');
+   q.set('passaggio',kind);q.set('v','305');
    setTimeout(()=>{
     renderer.setAnimationLoop(null);
     location.replace((mine?'./miniera.html?':'./?')+q);
@@ -44,13 +44,13 @@ body:has(#use[hidden]) #msg{top:auto;bottom:max(22px,env(safe-area-inset-bottom)
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as T from 'three';
-import {installMine303} from './miniera303.mjs';
-import {layMasonry,trackTimber,clearBenchLamp,seepage} from './devlan-miniera-officina.mjs?v=275uv2';
-import {closePortal,equipment} from './pompe293.mjs';
+import {installMine303} from './miniera303.mjs?v=305';
+import {layMasonry,trackTimber,clearBenchLamp,seepage} from './devlan-miniera-officina.mjs?v=305';
+import {closePortal,equipment} from './pompe293.mjs?v=305';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {attachDevLan} from './devlan-runtime.mjs';
-import {mineMaterials,mineTexture,mineUV,mountPlates,propSurface} from './miniera-nightlow.mjs?v=275';
+import {mineMaterials,mineTexture,mineUV,mountPlates,propSurface,matchFinish,joinRigid} from './miniera-nightlow.mjs?v=305';
 import {configureRelief,applyMaterialRelief} from './devlan-relief.mjs';
 const $=id=>document.getElementById(id),stats=$('stats'),msg=$('msg'),use=$('use'),zone=$('zone'),joy=$('joy'),dot=$('dot');
 
@@ -65,12 +65,13 @@ const order298=(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||
 const mobile=matchMedia('(pointer:coarse)').matches,renderer=new T.WebGLRenderer({antialias:!mobile&&new URLSearchParams(location.search).get('pcQuality')==='quality',powerPreference:'high-performance'});
 document.body.prepend(renderer.domElement);
 const dl=attachDevLan(renderer,{maxPixelRatio:mobile?1.25:1.6,minScale:.5});
-configureRelief(mobile||new URLSearchParams(location.search).get('mode')==='vr'?'cel':'pc');
+const lightProfile=mobile||new URLSearchParams(location.search).get('mode')==='vr';
+configureRelief(lightProfile?'cel':'pc');
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(70,1,.045,83);
 scene.background=new T.Color(0x162839);scene.fog=new T.FogExp2(0x233d55,.034);
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}resize();addEventListener('resize',resize);
 const mats=mineMaterials();
-for(const id of ['Block','Pave'])applyMaterialRelief(mats[id]);
+if(!lightProfile)for(const id of ['Block','Pave'])applyMaterialRelief(mats[id]);
 for(const id of ['Matrix','Azur','Honey','Garnet'])mats[id]=mats.Pave.clone();
 mats.Rock.roughness=.81;
 mats.Steel.color.setHex(0x9ca9ba);mats.Steel.metalness=.42;mats.Steel.roughness=.45;
@@ -79,7 +80,10 @@ const sun=new T.DirectionalLight(0xfff0db,1.88);sun.position.set(6,13,-4);scene.
 for(const k of ['Azur','Honey','Garnet','Matrix']){
  const m=mats[k];m.roughness=k==='Matrix'?.92:.5;m.bumpScale=k==='Matrix'?.05:.018;m.metalness=k==='Garnet'?.32:.09;m.color.setScalar(k==='Matrix'?1.65:1.55)
 }
-mats.Grip.roughness=.69;mats.Patina.metalness=.38;mats.Patina.roughness=.62;
+// The export carries the previous finish in COLOR_0 as well as baked light.
+// Compensate its tint before multiplying by the textured brass and oak.
+mats.Patina.color.setRGB(1.34,1.8,2.38);
+mats.Grip.color.setRGB(1.62,2.36,3.2);
 for(const k of ['Azur','Honey','Garnet']){
  const m=mats[k];m.bumpScale=.012;m.color.setScalar(2.6);
  m.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -93,16 +97,28 @@ for(const k of ['Azur','Honey','Garnet']){
   #include <opaque_fragment>
  `)};
 }
-const aged=mats.Oxide.clone();aged.metalness=.22;aged.roughness=.88;aged.color.setScalar(1.42);
+const aged=mats.Oxide.clone();aged.metalness=.32;aged.roughness=.86;aged.color.setRGB(1.56,1.82,2.05);
 const wood=mats.Oak.clone();wood.roughness=.88;wood.color.setScalar(1.28);
 window.level294.stage(12);
-const model=(await new GLTFLoader().loadAsync('./miniera276.glb')).scene;
+const decoder=import('three/addons/libs/meshopt_decoder.module.js').then(m=>m.MeshoptDecoder,()=>null);
+async function loadMine(packed,original){
+ const dec=await decoder;
+ if(dec?.supported){
+  try{return (await new GLTFLoader().setMeshoptDecoder(dec).loadAsync(packed)).scene}
+  catch(e){console.warn('DevLAN: modello originale',original,e)}
+ }
+ return (await new GLTFLoader().loadAsync(original)).scene;
+}
+const model=await loadMine('./miniera305.glb','./miniera276.glb');
 const groups={};for(const o of [...model.children]){
  const [part,id]=o.name.split('_');const group=groups[part]??=new T.Group();group.add(o);
- mineUV(o.geometry,id);
+ // The ravine uses triplanar projections. Keep its UVs independent of the smoothed normals.
+ if(o.name!=='Ravine_Rock')mineUV(o.geometry,id);
+ if(['Cart','Brake','Control','Lift'].includes(part)&&id==='Brass'){o.material=mats.Patina;continue}
  if(['Cart','Door','Brake','Control','Lift'].includes(part)&&['Oak','Iron','Oxide'].includes(id)){o.material=id==='Oak'?wood:aged;continue}
  o.material=mats[id]??=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
 }
+for(const name of ['Lift','Cart'])joinRigid(groups[name]);
 scene.add(...Object.values(groups));const {Lift,Cart,Bridge,Workshop}=groups;
 
 // Rock Face 03, Poly Haven, CC0. https://polyhaven.com/a/rock_face_03
@@ -128,8 +144,8 @@ function stone(m){
   ].join('\n'))
  };m.customProgramCacheKey=()=>'rockFace03';return m
 }
-const ceiling=stone(new T.MeshStandardMaterial({side:T.DoubleSide,color:0x52667d,flatShading:true}));
-for(const o of groups.Ravine.children)if(o.material===mats.Rock){o.material=stone(new T.MeshStandardMaterial({side:T.DoubleSide,color:0x5d748b,flatShading:true}))}
+const ceiling=stone(new T.MeshStandardMaterial({side:T.DoubleSide,color:0x52667d}));
+for(const o of groups.Ravine.children)if(o.material===mats.Rock){o.material=stone(new T.MeshStandardMaterial({side:T.DoubleSide,color:0x6081a2}))}
 const vaultGeo=new T.PlaneGeometry(61,80,76,100),vp=vaultGeo.attributes.position;
 vaultGeo.rotateX(Math.PI/2);
 for(let i=0;i<vp.count;i++){
@@ -138,13 +154,6 @@ for(let i=0;i<vp.count;i++){
 }
 vaultGeo.computeVertexNormals();groups.Ravine.add(new T.Mesh(vaultGeo,ceiling));
 const signs=mountPlates(Lift,mats);
-const tarnished=mats.Patina.clone();tarnished.onBeforeCompile=shader=>{
- shader.uniforms.corrosion={value:mats.Oxide.map};
- shader.fragmentShader='uniform sampler2D corrosion;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
- vec3 oxidized=texture2D(corrosion,vMapUv*1.85).rgb;
- diffuseColor.rgb=mix(diffuseColor.rgb,oxidized*vec3(.69,.45,.28),.24+.64*smoothstep(.04,.25,oxidized.r-oxidized.b));`)
-};
-for(const name of ['Lift','Cart','Door','Brake','Control'])for(const o of groups[name].children)if(o.material===mats.Patina||o.material===mats.Brass)o.material=tarnished;
 const control=new T.Group();Lift.add(control);control.position.set(.93,1.06,-.31);control.add(groups.Control);groups.Control.position.copy(control.position).negate();
 const glass=mats.Glow;glass.map=mineTexture('mine-ossido.jpg');glass.color.setRGB(6.7,5.1,3.8);glass.needsUpdate=true;
 // Shared additive halos with a single batched points draw per level
@@ -184,17 +193,18 @@ function batchLamp(root){
  const bounds=new T.Box3().setFromObject(root),size=.59/bounds.getSize(new T.Vector3()).y,center=bounds.getCenter(new T.Vector3());center.y=bounds.min.y;
  const batches=[];
  for(const glass of [false,true]){
-  const xyz=[],norm=[],colors=[],p=new T.Vector3();
+  const xyz=[],norm=[],colors=[],indices=[],p=new T.Vector3();
   root.traverse(o=>{
    if(!o.isMesh||/Vetro/.test(o.name)!==glass)return;
    const geo=o.geometry,idx=geo.index,col=new T.Color(/Ottone/.test(o.name)?0xd69241:/Cera/.test(o.name)?0xffdf9a:glass?0xffba57:0x684431);
-   for(let i=0;i<(idx?idx.count:geo.attributes.position.count);i++){
-    const j=idx?idx.getX(i):i;
+   const base=xyz.length/3;
+   for(let i=0;i<(idx?idx.count:geo.attributes.position.count);i++)indices.push(base+(idx?idx.getX(i):i));
+   for(let j=0;j<geo.attributes.position.count;j++){
     p.fromBufferAttribute(geo.attributes.position,j).applyMatrix4(o.matrixWorld).sub(center).multiplyScalar(size);xyz.push(p.x,p.y,p.z);
     p.fromBufferAttribute(geo.attributes.normal,j).transformDirection(o.matrixWorld);norm.push(p.x,p.y,p.z);colors.push(col.r,col.g,col.b);
    }
   });
-  const geo=new T.BufferGeometry();
+  const geo=new T.BufferGeometry();geo.setIndex(indices);
   for(const [k,v] of [['position',xyz],['normal',norm],['color',colors]])geo.setAttribute(k,new T.Float32BufferAttribute(v,3));
   const mat=glass?new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.14,depthWrite:false,blending:T.NormalBlending}):new T.MeshStandardMaterial({vertexColors:true,roughness:.48,metalness:.28});
   const m=new T.InstancedMesh(geo,mat,sites.length+4);m.frustumCulled=false;scene.add(m);batches.push(m)
@@ -388,7 +398,7 @@ for(let i=0;i<4;i++){
  }
 }
 
-trackTimber(groups,renderer,oldX,oldY);
+trackTimber(groups,oldX,oldY);
 const sections=[];
 function morph(src,shift,start,end){
  const block=src.clone();
@@ -524,7 +534,7 @@ for(let i=0;i<3;i++){
 }
 // Original house lantern, rendered once on the cart. Keep distant gallery lights baked.
 const lightMount=new T.Vector3(-.564,1.56,-.89);
-const houseLamp=(await new GLTFLoader().loadAsync('./assets/models/lanterna-218.glb')).scene;
+const houseLamp=millModels[0].clone(true);
 houseLamp.scale.setScalar(.75);houseLamp.position.copy(lightMount);car.add(houseLamp);
 const brassLamp=propSurface(mats.Brass);brassLamp.emissive.setHex(0x241403);
 const lampParts={Ferro:propSurface(mats.Oxide),Ottone:brassLamp,Sportello:brassLamp,Cera:new T.MeshStandardMaterial({color:0xe4cfa1,roughness:.83}),VetroFisso:new T.MeshBasicMaterial({color:0xffbb67,transparent:true,opacity:.12,depthWrite:false})};
@@ -873,7 +883,7 @@ function knock(f=80,d=.22){
 }
 // V304 | La seconda corrente. Blender coordinates use the workshop floor as datum.
 window.level294.stage(48);
-const extension=(await new GLTFLoader().loadAsync('./gallerie-275.glb')).scene;
+const extension=await loadMine('./gallerie305.glb','./gallerie-275.glb');
 const rooms={}, finishes=new Map();
 for(const obj of [...extension.children]){
  const [name,id]=obj.name.split('_'),key=name+'_'+id;
@@ -881,14 +891,14 @@ for(const obj of [...extension.children]){
  if(!obj.isMesh)continue;
  if(!finishes.has(key)){
   const mat=obj.material.clone();
-  const surface={Rock:'Rock',Shale:'Matrix',Timber:'Oak',Brick:'Block',Mortar:'Pave',Steel:'Steel',Rust:'Iron',Paint:'Iron',Brass:'Brass',Leather:'Oak',Cloth:'Matrix'}[id];
+  const surface={Timber:'Oak',Brick:'Block',Mortar:'Pave',Steel:'Steel',Rust:'Oxide',Paint:'Iron',Brass:'Brass',Leather:'Leather',Cloth:'Cloth'}[id];
   mat.side=T.DoubleSide;
   if(surface&&obj.geometry.attributes.uv){
-   const ref=mats[surface];mat.map=ref.map;mat.normalMap=ref.normalMap;mat.normalScale.setScalar(.54);
+   matchFinish(mat,mats[surface]);
    mat.color.multiplyScalar(id==='Paint'?3.3:2.1);
    if(id==='Paint'){mat.color.setHex(0x74aaa5);mat.roughness=.85}
    if(id==='Rust')mat.color.setHex(0xffad74);
-   if(id==='Brass'&&name!=='Alternatore'){mat.map=new T.TextureLoader().load('./assets/devlan-materials/ottone-brunito.png');mat.map.colorSpace=T.SRGBColorSpace;mat.map.wrapS=mat.map.wrapT=T.RepeatWrapping;mat.map.anisotropy=4;mat.color.setHex(0xffda90)}
+   if(id==='Brass'&&name!=='Alternatore')mat.color.setHex(0xffda90);
   }
   if(name==='Mano'&&id==='Leather')mat.emissive.setHex(0x371c0d);
   if(id==='Rock'||id==='Shale'){stone(mat);mat.color.setHex(id==='Rock'?0xb8a999:0x928779)}
@@ -1035,7 +1045,7 @@ function sign(parent,px,py,pz,angle,w,top,bottom){
 sign(Scavo,-2.83,2.4,-8.67,Math.PI/2,1.94,'SCAVO III','Fronte abbandonato');
 sign(Dinamo,2.91,2.32,-5.52,-Math.PI/2,1.94,'SALA POMPE','Condotta orientale');
 layMasonry(Dinamo,mats.Block);
-const instruments=equipment(rooms,renderer,mats.Brass);
+const instruments=equipment(rooms,mats);
 const serial=instruments.serial;
 const dial=sign(Alternatore,15.675,1.19,-5.11,-Math.PI/2,.461,'—','');
 const dialCtx=dial.material.map.image.getContext('2d');
@@ -1747,7 +1757,7 @@ function back(){window.level294.go(renderer,false,window.level294.target==='solo
 let paused=false,menuHeld=false,xHeld=false;
 const pauseBox=document.createElement('div');
 pauseBox.style='position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#070504bb;color:#ffe7bd;z-index:110;font:22px Georgia';
-pauseBox.innerHTML='<small>MINIERA XVII · V304</small><strong>Partita in pausa</strong>';
+pauseBox.innerHTML='<small>MINIERA XVII · V305</small><strong>Partita in pausa</strong>';
 document.body.append(pauseBox);pauseBox.append(soundLabel287,scoreLabel291);
 function togglePause(value){
  paused=value;pause287();keys.clear();sx=sy=0;finger=null;previous='';
@@ -1758,7 +1768,7 @@ function leaveMine(destination){
  if(leaving)return;
  leaving=true;
  const go=()=>{if(destination==='home'){back();return}
- const u=new URL(location.href);u.searchParams.set('v','304');u.searchParams.set('refresh',Date.now());location.replace(u.href)};
+ const u=new URL(location.href);u.searchParams.set('v','305');u.searchParams.set('refresh',Date.now());location.replace(u.href)};
  const session=renderer.xr.getSession();
  if(session)session.end().then(go).catch(()=>leaving=false);else go()
 }
@@ -2276,7 +2286,10 @@ function furnish282(){
   const mat=m.material.clone();
   if(mat.name==='Vetro'){mat.transparent=true;mat.opacity=.145;mat.depthWrite=false;mat.side=T.FrontSide}
   if(mat.name==='Fiamma'){mat.emissive.setHex(0xff9a32);mat.emissiveIntensity=2}
-  if(['Rame','Ottone','Ferro'].includes(mat.name)){mat.emissive.setHex(mat.name==='Ferro'?0x221710:0x613817);mat.metalness=.35}
+  if(['Rame','Ottone','Ferro'].includes(mat.name)){
+   matchFinish(mat,mat.name==='Ferro'?mats.Iron:mats.Brass);
+   mat.emissive.setHex(mat.name==='Ferro'?0x221710:0x613817);mat.metalness=.35;
+  }
   const batch=new T.InstancedMesh(m.geometry,mat,lightSites282.length);
   lightSites282.forEach(([a,b],i)=>batch.setMatrixAt(i,new T.Matrix4().makeTranslation(a,2.073,b).multiply(m.matrixWorld)));
   annex.add(batch)
@@ -2297,8 +2310,10 @@ function furnish282(){
  for(const obj of [book,rack])obj.traverse(m=>{
   if(!m.isMesh)return;
   m.material=m.material.clone();
-  if(m.material.name==='Ottone'){m.material.color.setHex(0xad8146);m.material.emissive.setHex(0x2d1a09);m.material.metalness=.48;mineUV(m.geometry,'Steel');m.material.roughnessMap=steel.map}
-  if(m.material.name==='Legno'){mineUV(m.geometry,'Oak');m.material.map=timber.map;m.material.color.setScalar(1.3)}
+  const finish={Ottone:'Brass',Rame:'Patina',Ferro:'Iron',Cuoio:'Leather',Legno:'Oak',Elmo:'Oxide'}[m.material.name];
+  if(finish)matchFinish(m.material,mats[finish]);
+  if(m.material.name==='Ottone'){m.material.color.setHex(0xdac193);m.material.emissive.setHex(0x2d1a09);m.material.metalness=.48}
+  if(m.material.name==='Legno'){mineUV(m.geometry,'Oak');m.material.color.setScalar(1.3)}
  });
  sign(annex,-1.35,2.1,-12,Math.PI/2,1.96,'DEPOSITO CASCHI','Turno XVII · 1897');
  const c=document.createElement('canvas');c.width=1280;c.height=640;
