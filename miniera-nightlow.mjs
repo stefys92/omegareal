@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {finishMaps} from './devlan-nightlow.mjs?v=305';
+import {finishMaps} from './devlan-nightlow.mjs?v=306';
 
 // Same albedo and packed height (R) / roughness (G) as the six Nightlow modules.
 const surfaces = {

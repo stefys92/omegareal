@@ -1,6 +1,6 @@
 {
   "name": "omegareal",
-  "version": "1.0.0",
+  "version": "1.0.306",
   "main": "desktop.cjs",
   "scripts": {
     "start": "electron .",

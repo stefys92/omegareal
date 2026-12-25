@@ -1,5 +1,5 @@
 import {loadCaretakerTexture} from './devlan-caretaker-quality.mjs?v=259';
-import {bindNightlow} from './devlan-nightlow.mjs?v=305';
+import {bindNightlow} from './devlan-nightlow.mjs?v=306';
 import {applyMaterialRelief} from './devlan-relief.mjs?v=259';
 // V237 · Mulino del custode. All measurements are in world metres.
 // The existing stream at (36.85, 3.8) flows towards +X. No water is duplicated.
@@ -281,7 +281,7 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
     for(const f of [regulatorFallback,dialFallback,needleFallback,switchFallback])f.visible=false;
     level=-1;return true;
   }).catch(e=>{console.warn('Cronometro V254 · modello di riserva',e);return false;});
-  const baked=boundary291.then(()=>import('./devlan-mulino-bake249.mjs?v=305')).then(async({default:packed})=>{
+  const baked=boundary291.then(()=>import('./devlan-mulino-bake249.mjs?v=306')).then(async({default:packed})=>{
     const stream=new Blob([Uint8Array.from(atob(packed),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));
     const data=await new Response(stream).json();
     const bakedMaterials=new Map();

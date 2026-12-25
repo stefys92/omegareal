@@ -23,6 +23,6 @@ app.whenReady().then(() => {
     webPreferences: {contextIsolation: true, nodeIntegration: false},
   });
   window.setMenuBarVisibility(false);
-  window.loadURL('omegareal://game/index.html?mode=pc');
+  window.loadURL('omegareal://game/index.html?mode=pc&v=306');
 });
 app.on('window-all-closed', () => app.quit());
