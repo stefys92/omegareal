@@ -47,15 +47,24 @@ jobs:
               raise SystemExit("Destination is newer: refusing to overwrite newer game")
           if "createMill(" not in html or not (source / "devlan-mulino.mjs").is_file():
               raise SystemExit("Source lacks expected mill: refusing to publish")
-          roots = {"assets", "cel", "pc", "vr", "musica", "sfondi", "textures", "foto tripla a"}
-          exact = {"index.html", "CREDITI-V68.md", ".nojekyll"}
+          roots = {"assets", "cel", "pc", "vr", "musica", "sfondi", "textures", "foto tripla a", "vendor"}
+          exact = {"index.html", "miniera.html", "manifest.webmanifest", "CREDITI-V68.md", ".nojekyll"}
+          extensions = {".mjs", ".js", ".css", ".glb", ".gltf", ".bin", ".wasm", ".png", ".jpg", ".webp", ".mp3", ".ogg", ".mp4", ".webm", ".wav"}
+          for path in ("pc/index.html", "cel/index.html", "vr/index.html", "miniera.html"):
+              if version(source / path)[0] != source_version:
+                  raise SystemExit(f"Inconsistent release: {path}")
+          for page in ("index.html", "miniera.html"):
+              imports = re.findall(r"""(?:from|import)\s*['"]\./([^'"?]+\.m?js)""", (source / page).read_text(encoding="utf-8"))
+              for module in imports:
+                  if not (source / module).is_file():
+                      raise SystemExit(f"Missing module in {page}: {module}")
           raw = subprocess.check_output(["git", "-C", str(source), "ls-files", "-z"])
           selected = []
           for entry in raw.rstrip(b"\0").split(b"\0"):
               if not entry:
                   continue
               relative = Path(entry.decode())
-              if relative.parts[0] in roots or str(relative) in exact or (len(relative.parts) == 1 and (relative.name.startswith("devlan-") and relative.suffix == ".mjs" or relative.suffix == ".mp3")):
+              if relative.parts[0] in roots or str(relative) in exact or (len(relative.parts) == 1 and relative.suffix.lower() in extensions):
                   src = source / relative
                   if src.is_symlink() or not src.is_file():
                       raise SystemExit(f"Unexpected source entry: {relative}")
