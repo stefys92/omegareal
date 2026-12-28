@@ -128,6 +128,12 @@ export function upholstery(parent){
   xyz.setXYZ(k,x,.104*y-.005*seam*Math.max(0,y),z);
   skin.attributes.uv.setXY(k,x*1.52+.5,-z*1.52+.5)
  }
+ // Front feet: world floor 1.095, device origin 1.43, scale .84.
+ const footY=(1.095-1.43)/.84;
+ for(const x of [-.38,.38]){
+  lathe(base,gold,x,footY,.226,[[0,0],[.052,0],[.052,.012],[.045,.019],[.044,.034],[0,.034]],20);
+  lathe(base,oak,x,footY,.226,[[0,.032],[.044,.032],[.046,.048],[.039,.061],[.033,.107],[.036,.18],[.055,.231],[.063,.255],[.062,.273],[.05,.29],[.05,.31],[.059,.317],[.059,.345],[0,.345]],20);
+ }
  skin.computeVertexNormals();mesh(hinge,skin,damask,0,.076,.287);
  for(let d of [-1,1]){
   for(let i=0;i<5;i++){
