@@ -87,6 +87,14 @@ body:not(.inspect321) #hud,body.v321-film :is(#notice321,#hud,#villa-menu-button
 #hud{max-width:min(86vw,440px);font-size:12px}
 #hud small{font-size:11px}
 @media(max-height:680px){#villa-menu{padding:5px!important;align-items:safe center}#villa-menu .panel{padding-block:4px!important;max-height:calc(100dvh - 16px)!important}#villa-menu .ornament{height:25px;margin-block:3px}#villa-menu :is(button,a){min-height:37px!important;max-height:clamp(37px,7vh,46px);padding-block:7px!important;margin-block:1px!important}#villa-menu h1{font-size:clamp(25px,6vh,42px)!important}}
+body.mobile-ui #hud{z-index:91;max-width:min(58vw,340px)}
+body.mobile-ui #hud :is(small,br){display:none}
+body.mobile-ui #stats{display:block}
+body.mobile-ui #hud.compact>*:not(nav){display:none}
+#hud nav{display:flex;gap:6px}
+#hud nav button{pointer-events:auto;background:#201b17;color:#ffe9be;border:1px solid #977b54;border-radius:6px;font:13px system-ui;min-height:40px;min-width:44px}
+body.mobile-ui #devlan-profile-panel{top:calc(var(--hud-bottom,140px) + 6px)!important;max-height:calc(100dvh - var(--hud-bottom,140px) - 48px)!important;pointer-events:auto!important;touch-action:pan-y}
+body.mobile-ui:is(.v321-film,:has(#villa-menu:not([hidden]))) #devlan-profile-panel{display:none!important}
 </style><div id="hud"><b>La Villa di Sangue 4 · V324</b><br><small>WASD / frecce · Maiusc per correre · trascina per guardare<br>Touch: joystick + trascina lo schermo<br>VR: sinistra cammina · destra ruota<br>Seconda cripta: avvicinati al cancello per aprirlo<br>Inventario: I / Zaino / X sinistro · B/Y: menu</small><br><span id="stats"></span></div><div id="touchpad" aria-label="Joystick movimento"><div id="stick"></div></div><audio id="soundtrack" src="./assets/audio/music/ambient.mp3" loop preload="auto" playsinline></audio><script type="module">
 import {createBackpack} from './assets/menu/pack302.js?v=323';
 import {createVillaMenu} from './assets/menu/menu317.js?v=324';
@@ -1844,7 +1852,28 @@ trackingOrigin.position.set(-x,0,-z);
 const sceneProfiler=createSceneProfiler(T,renderer,scene);let profileQuest=0,profileRender=0,profileFrames=0,profileReport=null;const profilePanel=document.createElement('pre');profilePanel.style.cssText='position:fixed;right:12px;top:76px;max-width:65vw;max-height:70vh;overflow:auto;background:#111e;color:#eee;padding:12px;font:12px monospace;z-index:90;pointer-events:none;white-space:pre-wrap;display:none';document.body.appendChild(profilePanel);profilePanel.id='devlan-profile-panel';if(mode==='pc'){const photoStyle=document.createElement('style');photoStyle.textContent='body.pc-photo-mode #hud,body.pc-photo-mode #devlan-profile-panel,body.pc-photo-mode #quest-hint,body.pc-photo-mode #inventory-button{display:none!important}';document.head.appendChild(photoStyle);let photoMode=new URLSearchParams(location.search).get('photo')==='1';const setPhotoMode=()=>{
  document.body.classList.toggle('pc-photo-mode',photoMode);
  document.body.classList.toggle('inspect321',!photoMode&&new URLSearchParams(location.search).has('stats'))
-};setPhotoMode();addEventListener('keydown',e=>{if(e.code==='F9'&&!e.repeat&&!renderer.xr.isPresenting){e.preventDefault();if(photoMode){photoMode=false;setPhotoMode()}else document.body.classList.toggle('inspect321');}});const hudHelp=document.querySelector('#hud small');const photoHelp='F9 · Mostra/nascondi diagnostica e HUD (foto)';const photoHelpNode=document.createTextNode(villaTr(photoHelp));hudHelp.append(document.createElement('br'),photoHelpNode);uiOriginals.set(photoHelpNode,photoHelp);}let profileOn=new URLSearchParams(location.search).get('profile')==='1';addEventListener('keydown',e=>{if(e.code==='F8'&&!e.repeat){profileOn=!profileOn;profilePanel.style.display=profileOn?'block':'none';}});window.devlanProfile=()=>{profileOn=true;return profileReport;};let last=0,lastStats=0,frameCount=0,frameElapsed=0;const devlanFrameSamples=[];const devlanTracks={
+};setPhotoMode();addEventListener('keydown',e=>{if(e.code==='F9'&&!e.repeat&&!renderer.xr.isPresenting){e.preventDefault();if(photoMode){photoMode=false;setPhotoMode()}else document.body.classList.toggle('inspect321');}});const hudHelp=document.querySelector('#hud small');const photoHelp='F9 · Mostra/nascondi diagnostica e HUD (foto)';const photoHelpNode=document.createTextNode(villaTr(photoHelp));hudHelp.append(document.createElement('br'),photoHelpNode);uiOriginals.set(photoHelpNode,photoHelp);}let profileOn=new URLSearchParams(location.search).get('profile')==='1';function toggleProfiler(){
+ profileOn=!profileOn;
+ profilePanel.style.display=profileOn?'block':'none';
+ document.querySelector('#mobile-profile')?.setAttribute('aria-pressed',String(profileOn));
+}
+if(mode==='cel'){
+ document.body.classList.add('inspect321');
+ const hud=document.getElementById('hud'),bar=document.createElement('nav');
+ bar.innerHTML='<button type="button" aria-expanded="true">− HUD</button><button type="button" id="mobile-profile">F8</button>';
+ hud.append(bar);
+ const [main,prof]=bar.children;
+ prof.setAttribute('aria-pressed',String(profileOn));
+ prof.onclick=toggleProfiler;
+ main.onclick=()=>{
+  const closed=hud.classList.toggle('compact');
+  main.textContent=closed?'+ HUD':'− HUD';
+  main.setAttribute('aria-expanded',String(!closed));
+  if(closed&&profileOn)toggleProfiler();
+ };
+ new ResizeObserver(()=>profilePanel.style.setProperty('--hud-bottom',hud.getBoundingClientRect().bottom+'px')).observe(hud);
+}
+addEventListener('keydown',e=>{if(e.code==='F8'&&!e.repeat)toggleProfiler();});window.devlanProfile=()=>{profileOn=true;return profileReport;};let last=0,lastStats=0,frameCount=0,frameElapsed=0;const devlanFrameSamples=[];const devlanTracks={
  bride:(time,dt)=>{
  const near=Math.hypot(rig.position.x-.15,rig.position.z+32.05);
  if(near<20&&loadCrypt291){loadCrypt291();loadCrypt291=null}
