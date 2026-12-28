@@ -54,7 +54,7 @@ export function brideGuide(T,{scene,rig,view,flash,lite,translate,coffin,graves,
   const standingGhost=figure('attesa');
   standingGhost.scale.setScalar(.87);
   cryptGhost.name='La sposa • pianto presso il sarcofago';guide.name='La sposa • viale';
-  cryptGhost.scale.setScalar(.76);
+  cryptGhost.scale.setScalar(.777);
   // A small in-world line remains legible in the headset and leaves the HUD alone.
   const canvas=document.createElement('canvas');canvas.width=768;canvas.height=96;
   const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
@@ -117,7 +117,7 @@ export function brideGuide(T,{scene,rig,view,flash,lite,translate,coffin,graves,
     if(near){
       if(speaking())leaving=-1;
       else if(d<1.53&&time-nearAt>3500&&leaving<0)leaving=time;
-      cryptGhost.position.set(coffin.x+.68,coffin.y+.69+.009*Math.sin(time*.004),coffin.z-.12);
+      cryptGhost.position.set(coffin.x-.673,coffin.y+.744+.009*Math.sin(time*.004),coffin.z+.977);
     }
     const dissolve=leaving<0?1:Math.max(0,1-(time-leaving)/1250);
     if(!near)standingGhost.userData.risen=false;

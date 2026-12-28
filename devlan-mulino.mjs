@@ -1,3 +1,4 @@
+import {activation,atDial} from './attivazione323.mjs?v=323.2';
 import {loadCaretakerTexture} from './devlan-caretaker-quality.mjs?v=259';
 import {bindNightlow} from './devlan-nightlow.mjs?v=307';
 import {applyMaterialRelief} from './devlan-relief.mjs?v=259';
@@ -29,7 +30,7 @@ export function millBlocked(x,z,y){
   // Single central banister. Flat landings give room to turn in either direction.
   if(Math.abs(b)<1.48&&a>.81&&a<1.285)return true;
   if(a>=1.04&&a<2.96){
-    
+
 
     if(y<1.38&&b< -1.31&&b> -2.55)return true;
     if(y>1.38&&b>1.31&&b<2.55)return true;
@@ -145,7 +146,22 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
   const newPaddles=[paddle(2,cleanWood),paddle(8,cleanWood)];newPaddles.forEach(o=>o.visible=false);
   const driftwood=new T.Group();driftwood.position.set(-4.15,.10,-3.59);root.add(driftwood);
   for(let i=0;i<13;i++)block(driftwood,debrisMat,(random()-.5)*.85,random()*.22,(random()-.5)*.55,.09,.09,.48+random()*.43,(random()-.5)*.25,random()*3.14,(random()-.5)*.22);
-  const lever=new T.Group();lever.position.set(-3.49,.72,-2.62);root.add(lever);block(lever,stone,0,-.39,0,.48,.66,.48);block(lever,iron,0,.11,0,.22,.33,.23);const handle=new T.Group();lever.add(handle);block(handle,iron,0,.32,0,.065,.63,.065);block(handle,plank,0,.64,0,.33,.09,.09);handle.rotation.z=-.42;
+  const lever=new T.Group();lever.position.set(-3.49,.72,-2.62);root.add(lever);
+  block(lever,stone,0,-.418,0,.41,.602,.43);
+  for(const [h,w] of [[-.61,.51],[-.152,.455],[-.094,.496]])block(lever,iron,0,h,0,w,.054,w);
+  for(const d of [-1,1]){
+    block(lever,iron,0,.043,d*.088,.147,.219,.041);
+    cylinder(lever,iron,0,.15,d*.088,.074,.042);
+    cylinder(lever,brass,0,.15,d*.122,.043,.033,'z',8);
+    for(const e of [-1,1])cylinder(lever,brass,e*.166,-.05,d*.166,.022,.032,'y',6)
+  }
+  cylinder(lever,iron,0,.15,0,.028,.25);
+  const handle=new T.Group();lever.add(handle);handle.position.y=.15;
+  cylinder(handle,iron,0,.241,0,.032,.491,'y');
+  for(const y of [.041,.087,.45])cylinder(handle,brass,0,y,0,.045,.026,'y');
+  cylinder(handle,walnut,0,.504,0,.049,.364,'x');
+  for(const d of [-1,1])cylinder(handle,brass,d*.173,.504,0,.056,.031,'x');
+  handle.rotation.z=-.42;
 
   // Machined tooth profile, bronze collars, keyed hubs and six bolted spokes.
   function cog(parent,r,teeth){
@@ -155,10 +171,15 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
   const gearB=cog(root,.526,18,iron,[2,3,4,10,11]);gearB.position.set(.65,1.78,-2.14);gearB.rotation.z=Math.PI/18;
   const repairedGear=cog(root,.526,18,brass);repairedGear.position.copy(gearB.position);repairedGear.visible=false;
   const gearC=cog(root,.35,12,iron);gearC.position.set(.65,.88,-2.14);
-  const sparePaddles=new T.Group();sparePaddles.position.set(-2.56,.919,1.98);root.add(sparePaddles);
+  const sparePaddles=new T.Group();sparePaddles.position.set(-2.51,.984,1.98);root.add(sparePaddles);
+  for(let dz of [-.32,.32])block(root,iron,-2.52,.936,1.98+dz,.76,.071,.047);
   const shelf=new T.Group();shelf.position.set(-2.70,1.42,-.97);root.add(shelf);
   block(shelf,beam,-.23,.29,0,.14,.67,.24);cylinder(shelf,iron,.21,.30,0,.072,.94,'x');
   const spareGear=cog(root,.526,18,brass);spareGear.position.set(-2.05,1.72,-.97);spareGear.rotation.y=Math.PI/2;
+  for(let d of [-1,1]){
+    ring(spareGear,iron,0,0,d*.074,.342,.017);
+    ring(spareGear,brass,0,0,d*.087,.129,.012);
+  }
   // Energy regulator in the loft. A locked power coupling for the future time-travel machine.
   const regulator=new T.Group();regulator.name='Regolatore cronomeccanico';regulator.position.set(-1.83,MILL_LEVEL,-2.02);root.add(regulator);
   const regulatorFallback=new T.Group();regulator.add(regulatorFallback);
@@ -327,13 +348,12 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
     glow.uniforms.power.value=light;
     if(enamel){enamel.emissive.setHex(0x0ccd59);enamel.emissiveIntensity=.018+.14*light}
   }
+  const phaseState={};
   function windRegulator(seconds){
-    const ease=v=>v*v*(3-2*v);
-    const sweep=ease(clamp(seconds/1.45,0,1));
-    const light=ease(clamp((seconds-1.5)/.32,0,1));
-    const lever=.32*ease(clamp((seconds-2.03)/.31,0,1))+.68*ease(clamp((seconds-2.46)/.28,0,1));
-    setRegulator(.12+.38*sweep,light,lever);
-    ledEffect(Math.max(0,seconds-1.5),light);
+    const sequence=activation(seconds,phaseState);
+    setRegulator(.12+.38*sequence.sweep,sequence.light,sequence.lever);
+    ledEffect(sequence.current,sequence.light);
+    return sequence
   }
   const powerLamp=new T.Mesh(new T.SphereGeometry(.10,12,8),glow);powerLamp.position.set(.51,1.39,.33);regulatorFallback.add(powerLamp);
   const switcher=new T.Group();switcher.position.set(.47,1.10,.34);regulator.add(switcher);const selector=new T.Group();switcher.add(selector);selector.position.set(0,.02,.05);
@@ -447,7 +467,8 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
       rubber:mat(0x2d2924,.89,.02,{vertexColors:true}),
       glow
     };
-    enamel=materials.enamel;
+    // The enamel of the switch base is passive. Only the dial receives the green emission.
+    enamel=materials.enamel.clone();
     const parents={body:regulator,dial,needle,switch:switcher,grip:selector,lamp:regulator},groups={};
     for(const key of Object.keys(parents)){const g=new T.Group();g.name='DevLAN · Blender cronomeccanica '+key;groups[key]=g;}
     for(const {part,mat:key,v,i} of data.entries){
@@ -463,7 +484,8 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
       const geo=new T.BufferGeometry();geo.setIndex(i);
       for(const [name,arr,size] of [['position',pos,3],['normal',normal,3],['uv',uv,2],['color',color,3]])geo.setAttribute(name,new T.BufferAttribute(arr,size));
       geo.normalizeNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
-      const mesh=new T.Mesh(geo,materials[key]);mesh.name='DevLAN · Cronometro '+part+' '+key;mesh.receiveShadow=!low;
+      const material=part==='dial'&&key==='enamel'?enamel:materials[key];
+      const mesh=new T.Mesh(geo,material);mesh.name='DevLAN · Cronometro '+part+' '+key;mesh.receiveShadow=!low;
       if(part==='switch'&&(key==='brass'||key==='rubber')){
         mesh.position.copy(selector.position).multiplyScalar(-1);
         groups.grip.add(mesh);
@@ -506,7 +528,19 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
         bind(source,m);bakedMaterials.set(source,m);
       }
       const obj=new T.Mesh(geo,m);obj.name='DevLAN · Blender '+id;obj.receiveShadow=!low;const parent=({16:gearA,17:gearB,18:repairedGear,19:gearC,21:sparePaddles,22:sparePaddles})[id]||detailed;
-      parent.add(obj);if(id==='18')spareGear.add(obj.clone());
+      if(id==='18'){
+        // Baked vertex colour carries warm spill. Keep occlusion and let bronze supply the hue.
+        const c=geo.attributes.color;
+        for(let k=0;k<c.count;k++){
+          const l=.47+.48*(.3*c.getX(k)+.59*c.getY(k)+.11*c.getZ(k));
+          c.setXYZ(k,l,l,l)
+        }
+        const spare=obj.clone(),cast=m.clone();
+        cast.color.setHex(0xac9470);cast.metalness=.73;cast.roughness=.54;
+        cast.emissive.setHex(0x2d1d0e);cast.emissiveIntensity=.33;
+        bind(brass,cast);spare.material=cast;spareGear.add(spare)
+      }
+      parent.add(obj);
     }
     level=-1;ready=true;return true;
   }).catch(e=>{console.warn('Mulino LOD fallback',e);return false;});
@@ -554,6 +588,9 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
     droplets.count=count;droplets.visible=count>0;if(count)droplets.instanceMatrix.needsUpdate=true;
   }
   const aimRay=new T.Raycaster(), aimBox=new T.Box3(), hitPoint=new T.Vector3(), world=new T.Vector3();
+  const dialCenter=new T.Vector3();
+  // Reuse the current pointer / headset ray already computed by target().
+  function aimedAtDial(){return atDial(aimRay.ray,dial.getWorldPosition(dialCenter))}
   function target(controller){
     const {x,y,z}=rig.position;if(y<-.3||Math.hypot(x-MILL_ORIGIN.x,MILL_ORIGIN.z-z)>8)return null;
     const view=controller||getCamera();view.updateWorldMatrix(true,false);if(controller)aimRay.setFromXRController(view);else aimRay.setFromCamera(getAim(),view);
@@ -571,11 +608,11 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
     if(inside&&!s.gearFound&&y<1.45)add(spareGear,'Raccogli l’ingranaggio di ricambio',change(()=>{s.gearFound=true;spareGear.visible=false;}));
     if(inside&&!s.gearFixed&&y<1.45)add(gearB,s.gearFound?'Sostituisci l’ingranaggio rotto':'Ingranaggio rotto — cerca il ricambio accanto alle botti',s.gearFound?change(()=>{s.gearFixed=true;gearB.visible=false;repairedGear.visible=true;},'drop'):null,2.7,.15);
     if(!inside&&!s.cleared&&y<1)add(driftwood,hasShovel()?'Libera il canale con la pala':'Fango e rami — serve la pala del capanno',hasShovel()?change(()=>{s.cleared=true;driftwood.visible=false;},'drop'):null,2.8,.20);
-    if(!inside&&y<1)add(lever,s.sluiceOpen?'Mulino in funzione':!s.cleared?'Libera prima il canale':!s.paddleFixed||!s.gearFixed?'Ripara la ruota e gli ingranaggi prima di avviare il mulino':'Avvia il mulino',!s.sluiceOpen&&s.cleared&&s.paddleFixed&&s.gearFixed?change(()=>{s.sluiceOpen=true;},'drop'):null,2.6,.20);
+    if(!inside&&y<1)add(lever,s.sluiceOpen?'Mulino in funzione':!s.cleared?'Libera prima il canale':!s.paddleFixed||!s.gearFixed?'Ripara la ruota e gli ingranaggi prima di avviare il mulino':'Avvia il mulino',!s.sluiceOpen&&s.cleared&&s.paddleFixed&&s.gearFixed?change(()=>{s.sluiceOpen=true;wheelReveal=1.5;},'drop'):null,2.6,.20);
     if(inside&&y>2.1)add(regulator,s.activated?'Macchina del tempo abilitata':!millPowered(s)?'Macchina del tempo bloccata — riattiva il mulino':!millCanActivate(s)?'Regolatore in carica…':'Porta il cristallo al centro del regolatore',null,2.75,.10);
     candidates.sort((a,b)=>a.d-b.d);return candidates[0]||null;
   }
-  let phase=0, speed=0;
+  let phase=0, speed=0,wheelReveal=0;
   const props=root.children.filter(o=>![shell,detailed,distant,wheel,droplets,facade].includes(o)).map(o=>[o,o.layers.mask]);
   const lampEye=new T.Vector3();let level=-1;
   function update(time,dt){
@@ -605,7 +642,7 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
     let changed=false;
     if(next===0)for(const {original,simple,point} of lampModels){
       const previous=original.visible;
-      const limit=original.visible?5:4.3;
+      const limit=original.visible?3.15:2.55;
       original.visible=point.distanceToSquared(lampEye.set(rig.position.x,rig.position.y+1.65,rig.position.z))<limit*limit;
       simple.visible=!original.visible;
       changed ||= previous!==original.visible;
@@ -650,5 +687,9 @@ export function createMill({T,lanternAsset,scene,rig,mode,getCamera,getAim,hasSh
     if(p.y<-.3||Math.abs(p.x-MILL_ORIGIN.x)>W+.39||Math.abs(p.z-MILL_ORIGIN.z)>D+.4||!millBlocked(p.x,p.z,p.y))return;
     p.set(MILL_ORIGIN.x-.55,p.y>1.55?MILL_LEVEL:.12,MILL_ORIGIN.z);
   }
-  return {root,windRegulator,waterMotion,baked,chronometerBaked,recover,state:s,target,update,blocked:millBlocked,floor:millFloor,inside:millInside,snapshot:()=>({...s}),restore,canActivateTimeMachine:()=>millCanActivate(s),isTimeMachineEnabled:()=>s.activated};
+  return {root,regulator,aimedAtDial,windRegulator,watchWheel(dt){
+    if(wheelReveal<=0)return null;
+    wheelReveal-=dt;
+    return wheel.getWorldPosition(world)
+  },waterMotion,baked,chronometerBaked,recover,state:s,target,update,blocked:millBlocked,floor:millFloor,inside:millInside,snapshot:()=>({...s}),restore,canActivateTimeMachine:()=>millCanActivate(s),isTimeMachineEnabled:()=>s.activated};
 }
