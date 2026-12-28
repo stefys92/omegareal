@@ -1077,7 +1077,7 @@ const rightBed=bed.clone(true);
   const body=lanternAsset.clone(true),hatch=body.getObjectByName('Sportello');
   g.add(body);
  const flame=nightFire(g,0,.055,.001),core=new T.Group();flame.visible=core.visible=false;flames.push({g,flame,core,hatch});}
- item('lanterna',cx,1.346,cz-.05,buildLantern);
+ item('lanterna',cx+.68,1.346,cz-.05,buildLantern);
  const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.scale.setScalar(.68);carriedLantern.position.set(.37,1.08,-.78);carriedLantern.visible=false;
  let refineCutter=null;
  item('tenaglie',hx-5.25,level+1.175,hz-3.46,g=>{
