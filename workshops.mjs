@@ -118,7 +118,12 @@ export function registers(parent){
 export function upholstery(parent){
  const root=obj(parent),base=obj(root),hinge=obj(root,0,.08,-.286),bars=[],targets=[],notches=[1,3,2],positions=[0,0,0];
  box(base,oak,0,-.008,0,.95,.096,.61);box(base,wine,0,.043,0,.84,.019,.517);
- for(let d of [-1,1]){box(base,patina,.446*d,.069,0,.035,.092,.592);box(base,oak,0,.068,.282*d,.914,.088,.028)}
+ // Butt joints: side rails stop at the inside face of the walnut cross rails.
+ const railDepth=.028, halfDepth=.296, halfWidth=.4635;
+ for(const d of [-1,1]){
+  box(base,oak,.446*d,.063,0,.035,.080,2*(halfDepth-railDepth));
+  box(base,oak,0,.063,(halfDepth-railDepth/2)*d,2*halfWidth,.080,railDepth);
+ }
  // Rounded upholstery with a diamond-tufted face, instead of a sphere with stretched UVs.
  const skin=new T.SphereGeometry(1,56,28),xyz=skin.attributes.position;
  const curve=n=>Math.sign(n)*Math.abs(n)**.55;
