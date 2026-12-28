@@ -1077,7 +1077,35 @@ const rightBed=bed.clone(true);
   const body=lanternAsset.clone(true),hatch=body.getObjectByName('Sportello');
   g.add(body);
  const flame=nightFire(g,0,.055,.001),core=new T.Group();flame.visible=core.visible=false;flames.push({g,flame,core,hatch});}
+ // The existing lever case stays at (34, 1.43, 25.64), scaled by .84.
+ // Fit a walnut stand between its underside and the carriage floor.
+ const stand=new T.Group();
+ stand.name='Sostegno del cofanetto';
+ stand.position.set(cx,1.095,cz-.06);
+ outside.add(stand);
+ const standHeight=1.43-.056*.84-stand.position.y;
+ function rail(y,w,h,d){
+  mesh(stand,metricBox(w,h,d,1.15,0,y,0,'rail'),timber,0,y,0);
+ }
+ rail(standHeight-.018,.83,.036,.54);
+ rail(standHeight-.042,.794,.012,.508);
+ rail(standHeight-.075,.754,.054,.462);
+ const leg=lathe([[.032,0],[.032,.024],[.024,.033],[.022,.083],[.032,.11],[.034,.13],[.029,.146],[.035,.162],[.035,standHeight-.102]]);
+ const cuff=new T.CylinderGeometry(.036,.036,.012,16);
+ for(const side of [-1,1])for(const end of [-1,1]){
+  const x=side*.331,z=end*.188;
+  mesh(stand,leg,timber,x,0,z);
+  mesh(stand,cuff,brass,x,.024,z);
+  mesh(stand,cuff,brass,x,.122,z);
+ }
+ batchBathAsset(stand);
+ // Keep the entire lamp clear of both the stand and the seat, on the same floor.
  item('lanterna',cx+.68,1.346,cz-.05,buildLantern);
+ function aimsAtCoachLantern(controller){
+  return state.coachOpen&&!state.lanterna&&!seated&&
+   Math.abs(rig.position.x-cx)<3&&Math.abs(rig.position.z-cz)<3&&
+   !!aimed([items.lanterna.g],2.6,controller);
+ }
  const carriedLantern=new T.Group();rig.add(carriedLantern);buildLantern(carriedLantern);carriedLantern.scale.setScalar(.68);carriedLantern.position.set(.37,1.08,-.78);carriedLantern.visible=false;
  let refineCutter=null;
  item('tenaglie',hx-5.25,level+1.175,hz-3.46,g=>{
@@ -1788,7 +1816,9 @@ hearthFire.add(fireVolume(T,hearthClock,decor221.lite));
 
  if(mode!=='vr'&&!controller&&state.lanterna&&!state.lit&&!state.fiammiferi)return {label:'Non hai i fiammiferi — cercali'};
  return null;}
- function target(controller){const t=rawTarget(controller);glow(t?.shedDrawer||t?.object===lensDrawer?null:t?.object||null);return t;}
+ function target(controller){const t=rawTarget(controller);
+  // Keep the glass and metal shaders stable as the pointer crosses the coach or lamp.
+  glow(t?.shedDrawer||t?.object===lensDrawer||t?.object===coachDoor||t?.object===items.lanterna.g?null:t?.object||null);return t;}
  function setAim(x,y){aimCenter.set(x,y);}
  // V135: physical 3D ignition sequence in world space, no camera motion.
  let ignitionElapsed=-1,matchVRHand=null;
@@ -1941,5 +1971,5 @@ hearthFire.add(fireVolume(T,hearthClock,decor221.lite));
   });
   lastDetail=-Infinity;shed.update(rig.position,state.pala,!below);syncEntrance();dirty();
  }
- return {bread,carriedLantern,seatView,seated:()=>seated,coachDrop:(x,z,height)=>state.coachOpen&&Math.abs(x-cx)<1.5&&Math.abs(z-cz)<2.1?T.MathUtils.clamp(height/1.10,0,1)*.60:0,entranceClosed:()=>Math.abs(front.g.rotation.y)<.001&&Math.abs(rightLeaf.rotation.y-Math.PI)<.001,trees,paths,state,shovel:shed.shovel,blocked,floor,target,setAim,update,inside,snapshot,restore,occlusionStats:()=>({hidden:occlusionHidden,total:occlusionStatic.length}),setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
+ return {bread,carriedLantern,aimsAtCoachLantern,seatView,seated:()=>seated,coachDrop:(x,z,height)=>state.coachOpen&&Math.abs(x-cx)<1.5&&Math.abs(z-cz)<2.1?T.MathUtils.clamp(height/1.10,0,1)*.60:0,entranceClosed:()=>Math.abs(front.g.rotation.y)<.001&&Math.abs(rightLeaf.rotation.y-Math.PI)<.001,trees,paths,state,shovel:shed.shovel,blocked,floor,target,setAim,update,inside,snapshot,restore,occlusionStats:()=>({hidden:occlusionHidden,total:occlusionStatic.length}),setLanternStowed,igniteLantern,isIgniting:()=>ignitionElapsed>=0,isWellPlaying:()=>wellPlaying,setMatchVRHand:hand=>{matchVRHand=hand;},setLanternVRHand:hand=>{lanternVRHand=hand;},isLanternStowed:()=>lanternStowed,underground:()=>below};
 }
