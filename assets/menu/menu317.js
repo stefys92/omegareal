@@ -111,6 +111,12 @@ export function createVillaMenu({T,renderer,scene,rig,mode,version,experience,re
  const english=pendingLanguage==='en';
  menu.querySelector('.lang-actions .primary').textContent=english?'Apply':'Applica';
  menu.querySelector('.lang-actions [data-action="options"]').textContent=english?'Cancel':'Annulla';
+ const back=document.createElement('button');
+ back.type='button';
+ back.className='lang-back';
+ back.dataset.action='options';
+ back.textContent=english?'← Go back':'← Torna indietro';
+ menu.querySelector('.lang-actions').append(back);
  for(const el of menu.querySelectorAll('.lang-cards button')){
    el.lang=el.dataset.action.slice(5);
    el.setAttribute('aria-pressed',String(el.lang===pendingLanguage));
@@ -160,6 +166,8 @@ started=true;close();if(renderer.xr.isPresenting)save();else requestAnimationFra
 #villa-menu.villa-lang-phone .lang-content{border:3px double #dbb573;padding:12px 10px;background:linear-gradient(145deg,#180e14f5,#080911f5);gap:12px}
 #villa-menu.villa-lang-phone .lang-heading{font:normal clamp(17px,5.4vw,22px)/1.25 Georgia,serif;letter-spacing:0;margin:0;padding:0 0 10px;color:#ffe4ae}
 #villa-menu.villa-lang-phone .lang-cards button{padding:7px 12px;gap:12px}
+#villa-menu.villa-lang-phone .lang-actions button.lang-back{grid-column:1/-1;background:linear-gradient(#302023,#120d13);color:#ffe0a0}
+@media(max-height:360px){#villa-menu.villa-lang-phone .lang-actions{gap:5px}#villa-menu.villa-lang-phone .lang-actions button{min-height:44px;padding:4px}}
 #villa-menu.villa-lang-phone .lang-actions button{border-radius:4px}
 @media(max-height:410px) and (min-width:540px){
 #villa-menu.villa-lang-phone .panel{width:min(580px,100%);padding:7px}
