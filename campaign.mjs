@@ -44,6 +44,21 @@ export function campaign(ctx){
    if(i===4)state().bread=2;fx('click');elapsed=0;reward=i;save();notify(i===6?'Il tempo si ferma…':'Hai trovato '+gifts[i])}
  };
  const puzzle=inspection(ctx,solved);
+ // Animate the world mount only. Inspection reparents the puzzle itself.
+ let slide=0,approached=false;
+ function cushionFrame(p,s,dt){
+  const mount=world.points[2],distance=Math.hypot(p.x-34,p.z-25.64);
+  approached=caretaker.state.coachOpen&&p.y>=0&&p.y<2&&distance<(approached?2.55:2.3);
+  const completed=(s.solved&4)!==0;
+  if(completed&&reward!==2)slide=0;
+  else if(completed)slide=1-T.MathUtils.smoothstep(elapsed,.64,1.56);
+  else slide=T.MathUtils.clamp(slide+(approached?1:-1)*dt/.85,0,1);
+  const f=T.MathUtils.smootherstep(slide,0,1);
+  mount.visible=mount.visible&&slide>0&&!(s.taken&4);
+  // Extend from the bench with the feet planted on the deck.
+  mount.position.z=25.64+.51*(1-f);
+  mount.scale.set(.84,.84,.84*(.05+.95*f));
+ }
  const goal=document.createElement('div');
  goal.id='mission317';goal.style.cssText='position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:16;pointer-events:none;max-width:76vw;width:max-content;text-align:center;padding:5px 15px;background:linear-gradient(90deg,transparent,#100f18d9 12%,#100f18d9 88%,transparent);color:#ffe0a2;text-shadow:0 1px 3px black;font:clamp(12px,1.5vw,16px) Georgia;letter-spacing:.03em';
  document.body.append(goal);
@@ -158,6 +173,7 @@ export function campaign(ctx){
    if(!(s.asked&b)||s.taken&b||Math.abs(y+1.1-h)>1.65||!near(u,v,r))continue;
    if(i===5&&!room||i===6&&!climbing)continue;
    if(i===3){if(z< -27.13||Math.abs(x-11)>2.01||!ctx.slid()||!near(11,-26.05,2.38))continue;title='Esamina i frammenti nel sarcofago'}
+   if(i===2&&!(s.solved&4)&&slide<.96)continue;
    if(i===2&&!caretaker.state.coachOpen||i===0&&!caretaker.underground()||i===3&&z> -22.74)continue;
    if(i===0&&(x<41.23||s.solved&1))continue;
    if(i===4&&(!mill.inside(x,z)||z< -3.58))continue;
@@ -196,7 +212,7 @@ export function campaign(ctx){
   reject(){cin.start('bread',4)},
   snapshotPosition(pos){return climbing?towerExit():room?[44.35,3,18.3]:pos.toArray()},
   tellLegend(){if(!state().legend&&!cin.active)cin.start('bride')},
-  restore(){emilySeen=false;climbing=false;world.inside.room.visible=false;reward=-1;room=false;world.room.visible=false;cin.reset();puzzle.close();world.devices.forEach(d=>{d.reset?.();d.progress=-1});last='';arrived=0;world.edward.reset(!!(state().solved&1))},
+  restore(){slide=0;approached=false;emilySeen=false;climbing=false;world.inside.room.visible=false;reward=-1;room=false;world.room.visible=false;cin.reset();puzzle.close();world.devices.forEach(d=>{d.reset?.();d.progress=-1});last='';arrived=0;world.edward.reset(!!(state().solved&1))},
   render(){return puzzle.render()||cin.render()},
   frame(t,dt){
    const s=state(),p=rig.position,active=ctx.active();
@@ -216,7 +232,7 @@ export function campaign(ctx){
      ctx.playEmily()
     }
    }
-   world.update(t,s,cin);puzzle.tick(t);cin.tick(t);world.edward.frame(t,dt,!!(s.solved&1),cin.kind);
+   world.update(t,s,cin);cushionFrame(p,s,dt);puzzle.tick(t);cin.tick(t);world.edward.frame(t,dt,!!(s.solved&1),cin.kind);
    caretaker.bread.visible=!s.bread&&p.y>=0&&p.distanceToSquared(world.points[4].position)<1300;
    world.inside.tick(dt,!!(s.solved&64));
    if(climbing){world.lamp.position.set(p.x,p.y+2.32,p.z);world.lamp.color.setHex(0xffcc88);world.lamp.intensity=3.6;world.lamp.distance=6}
