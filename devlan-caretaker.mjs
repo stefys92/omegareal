@@ -1041,6 +1041,21 @@ const rightBed=bed.clone(true);
  for(const x of [-1.46,-.76,0,.76,1.46]){board(x,2.567,0,.071,.044,1.62,0xb59579);board(x,2.544,0,.046,.01,1.61,0xe7cdac)}
  for(const z of [-.78,.78])board(0,2.56,z,3,.06,.062,0xbfa28c);
  const roof=new T.Mesh(mergeGeometries(pieces),lining);roof.name="Cielo in noce";shell.add(roof);
+ // The rounded deck leaves openings under the square side walls.
+ // Keep the backing below the boards (y=1.095) and clear of the doorway.
+ const skirtParts=[];
+ function skirtPiece(x,y,z,w,h,d){
+  skirtParts.push(new T.BoxGeometry(w,h,d).translate(x,y,z));
+ }
+ skirtPiece(0,1.068,0,3.04,.04,1.66);
+ for(const side of [-1,1]){
+  skirtPiece(side*1.485,1.118,0,.038,.083,1.63);
+  skirtPiece(side*1.126,1.116,-.802,.735,.079,.044);
+ }
+ const skirt=new T.Mesh(mergeGeometries(skirtParts),new T.MeshStandardMaterial({color:0x271810,roughness:1}));
+ skirt.name='Zoccolo interno carrozza';
+ shell.add(skirt);
+ skirtParts.forEach(g=>g.dispose());
  batchBathAsset(shell);batchBathAsset(leaf);
  },undefined,error=>console.warn('Carrozza Blender non caricata',error));
  // Interactive 3D props (not billboards).
