@@ -116,7 +116,10 @@ export function createVillaMenu({T,renderer,scene,rig,mode,version,experience,re
  back.className='lang-back';
  back.dataset.action='options';
  back.textContent=english?'← Go back':'← Torna indietro';
- menu.querySelector('.lang-actions').append(back);
+ const home=back.cloneNode(false);
+ home.dataset.action='main';
+ home.textContent=english?'Back to main menu':'Torna al menu principale';
+ menu.querySelector('.lang-actions').append(back,home);
  for(const el of menu.querySelectorAll('.lang-cards button')){
    el.lang=el.dataset.action.slice(5);
    el.setAttribute('aria-pressed',String(el.lang===pendingLanguage));
@@ -167,6 +170,9 @@ started=true;close();if(renderer.xr.isPresenting)save();else requestAnimationFra
 #villa-menu.villa-lang-phone .lang-heading{font:normal clamp(17px,5.4vw,22px)/1.25 Georgia,serif;letter-spacing:0;margin:0;padding:0 0 10px;color:#ffe4ae}
 #villa-menu.villa-lang-phone .lang-cards button{padding:7px 12px;gap:12px}
 #villa-menu.villa-lang-phone .lang-actions button.lang-back{grid-column:1/-1;background:linear-gradient(#302023,#120d13);color:#ffe0a0}
+@media(max-height:380px) and (min-width:540px){
+#villa-menu.villa-lang-phone .lang-actions button.lang-back{grid-column:auto;font-size:16px}
+}
 @media(max-height:360px){#villa-menu.villa-lang-phone .lang-actions{gap:5px}#villa-menu.villa-lang-phone .lang-actions button{min-height:44px;padding:4px}}
 #villa-menu.villa-lang-phone .lang-actions button{border-radius:4px}
 @media(max-height:410px) and (min-width:540px){
