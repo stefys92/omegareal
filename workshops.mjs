@@ -180,21 +180,21 @@ export function upholstery(parent){
    for(let j=0;j<4;j++)box(filigree,silk,x+d*(.045+j*.01),.02,(notches[i]-1.5)*.06,.007,.004,.014)
   }
   for(let j=0;j<4;j++)for(const d of [-1,1])box(filigree,j===notches[i]?ivory:gold,x+.055*d,.014,(j-1.5)*.06,.029,.006,j===notches[i]?.014:.003);
-  const bar=obj(clasp,x,.029,-.09);
-  cyl(bar,gold,0,0,0,.032,.028,.039,22);cyl(bar,patina,0,.051,0,.010,.079,.014,16);
-  cyl(bar,gold,0,.085,0,.019,.012,.019,18);
-  oval(bar,wine,0,.108,0,.031,.029,.031,22);
-  rim(bar,gold,0,.108,0,.031,.0025);
-  rim(bar,patina,0,.014,0,.026,.004);
-  for(let j=0;j<8;j++)oval(bar,silk,.028*Math.sin(pi*j/4),.017,.028*Math.cos(pi*j/4),.0025);
+  // Low fader caps ride the four detents on each channel.
+  const bar=obj(clasp,x,.027,-.09);
+  box(bar,black,0,-.006,0,.026,.016,.028);
+  box(bar,gold,0,.006,0,.095,.014,.042);
+  box(bar,wine,0,.017,0,.083,.012,.038);
+  box(bar,ivory,0,.024,0,.084,.003,.006);
+  for(const z of [-.013,.013])box(bar,patina,0,.024,z,.078,.003,.003);
   bake(bar);shade(filigree,x,.017,0,.087,.276);
   bars.push(bar);targets.push(hitbox(clasp,x,.082,0,.168,.17,.303))
  }
  bake(filigree);let api;
  return {root,eye:[0,1.12,.552],at:[0,.184,0],span:.879,ratio:1.32,
   reset(){positions.fill(0);bars.forEach(b=>b.position.z=-.09)},
-  begin(a){api=a;a.bind(targets);a.say('Porta le tre leve sulle cuciture chiare. Ogni leva muove anche la successiva.')},
-  select(i){for(let j of [i,(i+1)%3])positions[j]=(positions[j]+1)%4;if(aligned(positions))api.finish()},
+  begin(a){api=a;a.bind(targets);a.say('Tocca un cursore per spostarlo di una tacca. Si muove anche il successivo. Allinea le righe bianche ai segni chiari.')},
+  select(i){for(let j of [i,(i+1)%3])positions[j]=(positions[j]+1)%4;if(aligned(positions)){bars.forEach((b,j)=>b.position.z=(positions[j]-1.5)*.06);api.finish()}},
   tick(dt){bars.forEach((b,j)=>b.position.z=T.MathUtils.lerp(b.position.z,(positions[j]-1.5)*.06,1-Math.exp(-19*dt)))},
   reveal(f){hinge.rotation.x=-f*1.32}
  }
