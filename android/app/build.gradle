@@ -10,7 +10,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = omegaBuildNumber
-        versionName = '1.0.340'
+        versionName = '1.0.341'
     }
     flavorDimensions += 'platform'
     productFlavors {
