@@ -9,7 +9,7 @@ import android.view.View;
 import android.webkit.*;
 
 public class MainActivity extends Activity {
-    private static final String GAME = "https://stefys92.github.io/omegareal/index.html?mode=cel";
+    private static final String GAME = "https://stefys92.github.io/omegareal/index.html?mode=cel&v=337";
     private WebView web;
     private AlertDialog connectionError;
     private int loadGeneration;
