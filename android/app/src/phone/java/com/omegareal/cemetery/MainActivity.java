@@ -9,7 +9,7 @@ import android.view.View;
 import android.webkit.*;
 
 public class MainActivity extends Activity {
-    private static final String GAME = "https://stefys92.github.io/omegareal/index.html?mode=cel&v=337";
+    private static final String GAME = "https://stefys92.github.io/omegareal/index.html?mode=cel&v=338";
     private WebView web;
     private AlertDialog connectionError;
     private int loadGeneration;
@@ -25,6 +25,9 @@ public class MainActivity extends Activity {
         loadGeneration++;
         menuReady = false;
         web.loadUrl(GAME + "&launch=" + System.currentTimeMillis());
+        // Media may still be loading when the interactive menu becomes ready.
+        final int generation = loadGeneration;
+        web.postDelayed(() -> checkMenuReady(generation), 1500);
     }
     // The published web build may not emit the local APK's console readiness signal.
     // Confirm the real menu is visible and the boot screen has completed.
@@ -68,11 +71,6 @@ public class MainActivity extends Activity {
                 return request.isForMainFrame() && !("https".equals(u.getScheme()) &&
                     "stefys92.github.io".equals(u.getHost()) && u.getPath() != null &&
                     u.getPath().startsWith("/omegareal/"));
-            }
-            @Override public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                Uri u = Uri.parse(url);
-                if ("https".equals(u.getScheme()) && "stefys92.github.io".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/omegareal/")) checkMenuReady(loadGeneration);
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {

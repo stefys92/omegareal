@@ -50,7 +50,7 @@ jobs:
           roots = {"assets", "cel", "tablet", "pc", "vr", "musica", "sfondi", "textures", "foto tripla a", "vendor"}
           exact = {"index.html", "miniera.html", "manifest.webmanifest", "CREDITI-V68.md", ".nojekyll"}
           extensions = {".mjs", ".js", ".css", ".glb", ".gltf", ".bin", ".wasm", ".png", ".jpg", ".webp", ".mp3", ".ogg", ".mp4", ".webm", ".wav"}
-          for path in ("pc/index.html", "cel/index.html", "vr/index.html", "miniera.html"):
+          for path in ("pc/index.html", "cel/index.html", "vr/index.html", "tablet/index.html", "miniera.html"):
               if version(source / path)[0] != source_version:
                   raise SystemExit(f"Inconsistent release: {path}")
           for page in ("index.html", "miniera.html"):
