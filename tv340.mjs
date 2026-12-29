@@ -6,7 +6,9 @@ export function setup(T){
  const style=document.createElement('style');
  style.textContent=`#quest-hint[data-tv-action]::before,#use:not([hidden])::before{content:"●";color:var(--tv-action,#ff4949);font-size:1.25em;margin-right:.45em;vertical-align:middle}
  #quest-hint[data-tv-action],#use:not([hidden]){font-size:clamp(16px,2.2vh,28px)}
- `+'#touchpad,#villa-menu .platforms,#hud{display:none!important} #villa-menu button:focus,dialog button:focus,.tv-pause button:focus{outline:3px solid #ffd583!important;outline-offset:2px;background:#572420!important}';
+ #touchpad{display:block;cursor:grab;user-select:none}
+ #touchpad:active{cursor:grabbing}
+ `+'#villa-menu .platforms,#hud{display:none!important} #villa-menu button:focus,dialog button:focus,.tv-pause button:focus{outline:3px solid #ffd583!important;outline-offset:2px;background:#572420!important}';
  document.head.append(style);
  const base=new URL('./',import.meta.url);
  T.DefaultLoadingManager.setURLModifier(url=>{
@@ -50,7 +52,7 @@ export function remote(look,point,interact,canvas){
  marker=dot;dot.id='tv-aim';dot.hidden=true;
  dot.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(8px,1vh,14px);aspect-ratio:1;border:2px solid #211711;border-radius:50%;background:#fffcef;box-shadow:0 0 5px #000;pointer-events:none;z-index:15';
  badge.id='tv-control';
- badge.style.cssText='position:fixed;left:2vw;bottom:3vh;pointer-events:none;z-index:15;padding:.45em .7em;border-radius:5px;background:#100e0bea;color:#fff4d8;font:600 clamp(14px,1.8vh,26px) system-ui';
+ badge.style.cssText='position:fixed;left:2vw;bottom:176px;pointer-events:none;z-index:15;padding:.45em .7em;border-radius:5px;background:#100e0bea;color:#fff4d8;font:600 clamp(14px,1.8vh,26px) system-ui';
  const css=document.createElement('style');
  css.textContent='#tv-aim.ready{background:#ffdb34!important;box-shadow:0 0 0 3px #211711,0 0 0 5px #ffdb34!important}body.menu-open :is(#tv-aim,#tv-control),body.v321-film :is(#tv-aim,#tv-control),body.spirit308 :is(#tv-aim,#tv-control),body:has(dialog[open]) :is(#tv-aim,#tv-control),body:has(.tv-pause[style*="display: flex"]) :is(#tv-aim,#tv-control){display:none!important}';
  document.head.append(css);document.body.append(dot,badge);
